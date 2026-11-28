@@ -1,0 +1,97 @@
+\section{Resultados y análisis de configuraciones}
+\label{sec:resultados}
+
+En esta sección se presentan y comparan los resultados obtenidos al analizar las tres configuraciones de estudio del laberinto, manteniendo fijos los extremos $s$ y $t$. En la vista \textit{workspace} de la aplicación web ---que parte en tema oscuro mediante \texttt{src/presentacion/tema.ts}, incluye cambio entre modo \textit{Claro} y \textit{Oscuro} y exporta imágenes \texttt{SVG}/\texttt{PNG} según el tema activo---, los cambios en los extremos o pasillos se manejan desde la barra lateral (\textit{Configurar}, \textit{Pasillos} y \textit{Agregar}). Cada modificación deja el análisis pendiente hasta presionar \textit{Recalcular} (o activar el modo \textit{Auto}), momento en que se actualizan los indicadores clave superiores, el lienzo SVG y las dos pestañas del panel inferior (\textit{Resultados y Rutas} y \textit{Verificación ($G - C$)}). Además, el selector de \textit{Capa visual} permite revisar por separado el \textit{Camino mínimo}, las \textit{Rutas disjuntas}, el \textit{Corte mínimo} o ver \textit{Todas las soluciones} superpuestas.
+
+Las tablas exportadas desde el simulador mediante \texttt{scripts/exportarLatex.ts} resumen la comparación entre las tres configuraciones (Tabla~\ref{tab:p1-comparacion-configuraciones}), el desglose completo de rutas y corte de la Configuración~1 (Tabla~\ref{tab:p1-rutas-config1}) y la comparación sobre los cinco escenarios entre BFS y DFS para camino simple, así como entre el enfoque voraz y el flujo unitario de Edmonds-Karp para rutas arista-disjuntas (Tabla~\ref{tab:p1-contraste-voraz-unitario}).
+
+\input{generado/tablas_presets.tex}
+
+\subsection{Configuración 1: Laberinto inicial y trampa \textit{anti-greedy}}
+\label{subsec:config1}
+
+El laberinto base (\texttt{preset1-inicial}) posee $|V| = 10$ espacios ($s, P_1, \dots, P_8, t$) y $|E| = 16$ pasillos dirigidos activos ($\texttt{a1}$ a $\texttt{a16}$), sin bloqueos. Como muestra la Tabla~\ref{tab:p1-rutas-config1}, la búsqueda en anchura (BFS) determina la distancia mínima en arcos
+\[
+  d_G(s, t) = 3, \qquad s \to P_1 \to P_6 \to t \quad (\texttt{a1},\, \texttt{a10},\, \texttt{a9}).
+\]
+En la práctica, el pasillo diagonal $\texttt{a10}\,(P_1 \to P_6)$ actúa como un atajo entre el corredor norte y el nodo colector sur $P_6$, reduciendo en un tramo el trayecto mínimo respecto de las rutas longitudinales de $4$ pasillos. En cambio, la búsqueda en profundidad (DFS) reportada en la Tabla~\ref{tab:p1-contraste-voraz-unitario} desciende por la primera rama saliente de $P_1$ hacia $P_4 \to P_7 \to t$ ($\texttt{a1}, \texttt{a4}, \texttt{a5}, \texttt{a6}$) y entrega una longitud de $4$ arcos, evidenciando en un caso concreto por qué DFS no garantiza mínima longitud en grafos dirigidos sin pesos~\citep{clrs2022}.
+
+Más relevante aún es el efecto del atajo $\texttt{a10}\,(P_1 \to P_6)$ sobre el cálculo de rutas alternativas. Si se aplica un algoritmo voraz (\texttt{calcularCaminosDisjuntosVoraz}) que elige repetidamente el camino BFS más corto y elimina de forma irrevocable sus arcos, la primera iteración selecciona precisamente $s \to P_1 \to P_6 \to t$ ($\texttt{a1}, \texttt{a10}, \texttt{a9}$). Al retirar esos tres pasillos:
+\begin{itemize}
+  \item Las únicas salidas activas restantes desde $s$ son $\texttt{a2}\,(s \to P_2)$ y $\texttt{a3}\,(s \to P_3)$, que conducen exclusivamente al subcorredor sur $\{P_5, P_8, P_6\}$.
+  \item Todos los enlaces transversales entre la franja norte $\{P_1, P_4, P_7\}$ y el subcorredor sur ($\texttt{a10}: P_1 \to P_6$, $\texttt{a14}: P_4 \to P_5$, $\texttt{a15}: P_7 \to P_6$ y $\texttt{a16}: P_4 \to P_8$) están orientados en sentido descendente hacia el sur, sin ninguna conexión de retorno hacia $P_4$ ni $P_7$.
+  \item La única salida de $P_6$ hacia $t$ era $\texttt{a9}\,(P_6 \to t)$, ya consumida por el primer camino.
+\end{itemize}
+Por ello, el método voraz queda bloqueado tras una sola trayectoria ($1 < 2$) y subestima la redundancia real del laberinto (Tabla~\ref{tab:p1-contraste-voraz-unitario}).
+
+El algoritmo de Edmonds-Karp sobre la red de capacidad unitaria~\citep{edmonds1972, kleinberg2006} supera esta trampa gracias al grafo residual $G_x$. En la primera iteración BFS sobre $G_x$, también envía una unidad de flujo por $s \to P_1 \to P_6 \to t$, saturando $\texttt{a1}, \texttt{a10}, \texttt{a9}$ pero habilitando los arcos residuales inversos $(t, P_6)$, $(P_6, P_1)$ y $(P_1, s)$ con capacidad residual $1$. En la segunda iteración BFS, la búsqueda avanza desde $s$ por $P_2 \to P_5 \to P_6$ ($\texttt{a2}, \texttt{a7}, \texttt{a8}$), atraviesa el \textbf{arco residual inverso $P_6 \to P_1$} para revertir el flujo previamente asignado a $\texttt{a10}$, y continúa por el tramo superior $P_1 \to P_4 \to P_7 \to t$ ($\texttt{a4}, \texttt{a5}, \texttt{a6}$). Al cancelar $\texttt{a10}$ (cuyo flujo neto vuelve a cero) y descomponer los $8$ pasillos saturados mediante \texttt{descomponerFlujoEnCaminos}, se obtiene la familia óptima de $k^* = 2$ rutas arista-disjuntas:
+\[
+  R_1 = (s \to P_1 \to P_4 \to P_7 \to t)\;[\texttt{a1},\, \texttt{a4},\, \texttt{a5},\, \texttt{a6}], \qquad
+  R_2 = (s \to P_2 \to P_5 \to P_6 \to t)\;[\texttt{a2},\, \texttt{a7},\, \texttt{a8},\, \texttt{a9}].
+\]
+
+Al concluir los aumentos, la exploración BFS en el grafo residual final desde $s$ alcanza $P_3$ (por $\texttt{a3}$), $P_5$ y $P_8$ (desde $P_3$), $P_2$ (mediante el arco residual inverso $P_5 \to P_2$) y $P_6$ (desde $P_8$), sin poder cruzar hacia $P_1$ ni hacia $t$. Esto define la partición mínima
+\[
+  S = \{s, P_2, P_3, P_5, P_8, P_6\}, \qquad T = \{P_1, P_4, P_7, t\},
+\]
+cuyo corte mínimo no trivial es $C = \{\texttt{a1}\,(s \to P_1),\, \texttt{a9}\,(P_6 \to t)\}$, con $|C| = 2 = k^*$. Nótese que los pasillos transversales $\texttt{a10}, \texttt{a14}, \texttt{a15}$ y $\texttt{a16}$ van todos desde $T$ hacia $S$; por definición de corte dirigido $(S,T)$~\citep{ford1956, bondy2008}, ningún arco orientado de $T$ hacia $S$ integra $C$ ni aporta capacidad de salida hacia $t$. En términos prácticos, $C = \{\texttt{a1}, \texttt{a9}\}$ muestra que, pese a existir tres salidas desde $s$ y dieciséis pasillos activos, basta bloquear el acceso inicial al corredor norte ($\texttt{a1}$) y la salida del colector sur ($\texttt{a9}$) para desconectar por completo el laberinto. En cambio, en la grilla de referencia \texttt{preset0-figura1} ($9$ espacios, $12$ pasillos, Tabla~\ref{tab:p1-contraste-voraz-unitario}) la simetría de la red permite que tanto el enfoque voraz como Edmonds-Karp alcancen $2 = k^*$ (con $d_G(s,t) = 4$ y $C = \{\texttt{a1}\,(s \to A),\, \texttt{a3}\,(s \to C)\}$), lo que confirma la utilidad del diseño asimétrico de la Configuración~1 para mostrar cuándo falla la heurística voraz. La Figura~\ref{fig:p1-config1} muestra esta configuración en el simulador.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\linewidth]{figuras/p1_config1.png}
+  \caption{Visualización de la Configuración 1 (laberinto inicial) en el simulador de laberintos.}
+  \label{fig:p1-config1}
+\end{figure}
+
+\subsection{Configuración 2: Bloqueo crítico del pasillo \texorpdfstring{\texttt{a9} ($P_6 \to t$)}{a9 (P6 -> t)}}
+\label{subsec:config2}
+
+Como primera modificación se simula una falla o clausura operativa bloqueando únicamente el pasillo colector $\texttt{a9}\,(P_6 \to t)$, perteneciente al corte mínimo de la Configuración~1, de modo que el laberinto conserva los mismos $10$ espacios y extremos $s, t$ con $15$ pasillos activos y $1$ bloqueado (\texttt{preset2-bloqueo}).
+
+Dado que $\texttt{a9}$ constituía la única vía dirigida desde el subcorredor sur $\{P_2, P_3, P_5, P_8, P_6\}$ hacia la salida $t$ y los enlaces entre corredores ($\texttt{a10}, \texttt{a14}, \texttt{a15}, \texttt{a16}$) no permiten regresar desde el sur hacia $\{P_1, P_4, P_7\}$, el bloqueo de $\texttt{a9}$ deja sin salida efectiva a cinco espacios intermedios ($P_2, P_3, P_5, P_8, P_6$). Según resume la Tabla~\ref{tab:p1-comparacion-configuraciones}, el impacto sobre ambas métricas principales es inmediato:
+\begin{itemize}
+  \item La longitud del camino mínimo aumenta de $d_G(s, t) = 3$ a $d_G(s, t) = 4$, al desaparecer el atajo por $P_6$ y quedar como única trayectoria activa el corredor norte completo $s \to P_1 \to P_4 \to P_7 \to t$ ($\texttt{a1}, \texttt{a4}, \texttt{a5}, \texttt{a6}$), coincidiendo en este caso con la ruta obtenida por DFS ($4$ arcos).
+  \item La cantidad máxima de rutas arista-disjuntas se reduce a la mitad, cayendo de $k^* = 2$ a $k^* = 1$ (tanto en Edmonds-Karp como en la heurística voraz, Tabla~\ref{tab:p1-contraste-voraz-unitario}).
+  \item El corte mínimo conserva la partición $S = \{s, P_2, P_3, P_5, P_8, P_6\}$ y $T = \{P_1, P_4, P_7, t\}$, pero su conjunto de arcos se contrae a $C = \{\texttt{a1}\,(s \to P_1)\}$ con $|C| = 1$.
+\end{itemize}
+
+En términos de confiabilidad, la Configuración~2 expone una \textbf{vulnerabilidad crítica de acceso}: todo el flujo de tránsito desde $s$ hasta $t$ pasa a depender de un único punto de fallo situado en el primer tramo $\texttt{a1}\,(s \to P_1)$. Aunque permanecen activos $15$ de los $16$ pasillos y dos salidas alternativas en la entrada ($\texttt{a2}$ y $\texttt{a3}$), un segundo incidente sobre $\texttt{a1}$ (o sobre cualquiera de los tramos en serie $\texttt{a4}, \texttt{a5}, \texttt{a6}$) desconectaría totalmente el laberinto. La Figura~\ref{fig:p1-config2} ilustra este escenario en el simulador.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\linewidth]{figuras/p1_config2.png}
+  \caption{Visualización de la Configuración 2 (bloqueo de $\texttt{a9}$) en el simulador de laberintos.}
+  \label{fig:p1-config2}
+\end{figure}
+
+\subsection{Configuración 3: Expansión de resiliencia mediante \texorpdfstring{\texttt{a17} ($P_8 \to t$)}{a17 (P8 -> t)}}
+\label{subsec:config3}
+
+La segunda modificación evalúa una mejora acotada sobre la Configuración~1: manteniendo los $10$ espacios, los extremos $s, t$ y los $16$ pasillos iniciales activos, se agrega un único pasillo dirigido nuevo $\texttt{a17}: P_8 \to t$ (\texttt{preset3-expansion}), totalizando $17$ pasillos activos y $0$ bloqueados.
+
+Como se aprecia en la Tabla~\ref{tab:p1-comparacion-configuraciones}, el nuevo pasillo habilita la ruta directa inferior $s \to P_3 \to P_8 \to t$ ($\texttt{a3}, \texttt{a12}, \texttt{a17}$) de longitud $3$. Por tanto, la distancia mínima se conserva en $d_G(s, t) = 3$ (BFS reporta $s \to P_1 \to P_6 \to t$, igual en longitud al nuevo trayecto por $P_8$, mientras DFS sigue reportando la ruta de longitud $4$ por el borde superior). En contraste, la resiliencia del laberinto aumenta a $k^* = 3$ rutas arista-disjuntas:
+\begin{enumerate}
+  \item $s \to P_3 \to P_8 \to t$ ($\texttt{a3}, \texttt{a12}, \texttt{a17}$), longitud $3$.
+  \item $s \to P_1 \to P_4 \to P_7 \to t$ ($\texttt{a1}, \texttt{a4}, \texttt{a5}, \texttt{a6}$), longitud $4$.
+  \item $s \to P_2 \to P_5 \to P_6 \to t$ ($\texttt{a2}, \texttt{a7}, \texttt{a8}, \texttt{a9}$), longitud $4$.
+\end{enumerate}
+
+El incremento desde $k^* = 2$ hasta $k^* = 3$ cambia por completo la ubicación del cuello de botella: el corte mínimo se desplaza íntegramente a la entrada del laberinto, con $S = \{s\}$, $T = \{P_1, P_2, P_3, P_4, P_5, P_8, P_7, P_6, t\}$ y
+\[
+  C = \{\texttt{a1}\,(s \to P_1),\; \texttt{a2}\,(s \to P_2),\; \texttt{a3}\,(s \to P_3)\}, \qquad |C| = 3.
+\]
+Al quedar saturados los tres pasillos salientes de $s$ ($\delta^+(s) = 3$), la adición de $\texttt{a17}$ alcanza el límite físico máximo de rutas disjuntas que permite la entrada $s$; ninguna ampliación interna adicional podría elevar $k^*$ por sobre $3$ sin abrir un cuarto acceso directo desde $s$.
+
+Adicionalmente, la Tabla~\ref{tab:p1-contraste-voraz-unitario} confirma que la falla de la heurística voraz persiste en la Configuración~3. El procedimiento voraz extrae primero $s \to P_1 \to P_6 \to t$ ($\texttt{a1}, \texttt{a10}, \texttt{a9}$) y luego $s \to P_3 \to P_8 \to t$ ($\texttt{a3}, \texttt{a12}, \texttt{a17}$); al haber agotado $\texttt{a9}$, el último acceso disponible $\texttt{a2}\,(s \to P_2)$ solo alcanza $P_5$ y $P_6$, sin pasillos activos hacia $P_8$ ni hacia $P_4, P_7$. Así, el algoritmo voraz se estanca en $2$ caminos ($2 < 3$), mientras que Edmonds-Karp vuelve a utilizar el arco residual inverso $P_6 \to P_1$ en su tercera iteración BFS ($s \to P_2 \to P_5 \to P_6 \to P_1 \to P_4 \to P_7 \to t$) para desbloquear la tercera trayectoria óptima. La Figura~\ref{fig:p1-config3} presenta esta configuración expandida en el simulador.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\linewidth]{figuras/p1_config3.png}
+  \caption{Visualización de la Configuración 3 (expansión de resiliencia con $\texttt{a17}$) en el simulador de laberintos.}
+  \label{fig:p1-config3}
+\end{figure}
+
+\subsection{Desconexión total y reconfiguración interactiva de extremos \texorpdfstring{$s, t$}{s, t}}
+\label{subsec:desconexion-extremos}
+
+Cuando se bloquean suficientes pasillos críticos (por ejemplo, deshabilitando también $\texttt{a1}$ en la Configuración~2) o se cambian los selectores \textit{Entrada (s)} y \textit{Salida (t)} hacia un par sin trayectoria dirigida activa (como invertir $s$ y $t$ en un grafo acíclico hacia la salida), el analizador utiliza el estado \texttt{existe: false}: en lugar de asignar un valor centinela engañoso, informa explícitamente que no existe camino sin longitud numérica, devuelve $k^* = 0$ rutas y entrega un corte mínimo vacío $C = \emptyset$ ($|C| = 0$), ya que el laberinto está desconectado sin necesidad de bloquear ningún pasillo adicional. Así, el simulador mantiene coherencia matemática tanto en topologías con varias rutas alternativas como en casos de desconexión total o cambio de extremos $s \neq t$.

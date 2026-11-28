@@ -1,0 +1,60 @@
+% Tablas de resultados exportadas desde el simulador.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Comparación de métricas de accesibilidad mínima, rutas arista-disjuntas y corte mínimo entre las configuraciones de estudio (manteniendo fijos los extremos $s$ y $t$).}
+  \label{tab:p1-comparacion-configuraciones}
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{l c c c c r r r l}
+    \toprule
+    Configuración & Extremos & $|V|$ & Act./Bloq. & Camino & $d_G(s,t)$ & $k^*$ & $|C|$ & Pasillos del corte $C$ \\
+    \midrule
+    \parbox[t]{2.8cm}{\raggedright Configuración 1: Laberinto inicial} & s $\to$ t & 10 & 16 / 0 & Sí & 3 & 2 & 2 & \parbox[t]{3.5cm}{\raggedright a1 (s $\to$ P1), a9 (P6 $\to$ t)} \\
+    \parbox[t]{2.8cm}{\raggedright Configuración 2: Bloqueo crítico} & s $\to$ t & 10 & 15 / 1 & Sí & 4 & 1 & 1 & \parbox[t]{3.5cm}{\raggedright a1 (s $\to$ P1)} \\
+    \parbox[t]{2.8cm}{\raggedright Configuración 3: Expansión de resiliencia} & s $\to$ t & 10 & 17 / 0 & Sí & 3 & 3 & 3 & \parbox[t]{3.5cm}{\raggedright a1 (s $\to$ P1), a2 (s $\to$ P2), a3 (s $\to$ P3)} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Desglose de soluciones de la Configuración 1 (laberinto inicial): camino mínimo BFS, familia máxima de rutas arista-disjuntas ($k^* = 2$) y corte mínimo $C$ ($|C| = 2$).}
+  \label{tab:p1-rutas-config1}
+  \small
+  \begin{tabular}{l l l r}
+    \toprule
+    Componente & Espacios ($u \to v$) & Pasillos & Long.\ / $|C|$ \\
+    \midrule
+    Camino mínimo (BFS) & \parbox[t]{5.4cm}{\raggedright s $\to$ P1 $\to$ P6 $\to$ t} & \parbox[t]{3.0cm}{\raggedright a1, a10, a9} & 3 \\
+    \midrule
+    Ruta disjunta 1 & \parbox[t]{5.4cm}{\raggedright s $\to$ P1 $\to$ P4 $\to$ P7 $\to$ t} & \parbox[t]{3.0cm}{\raggedright a1, a4, a5, a6} & 4 \\
+    Ruta disjunta 2 & \parbox[t]{5.4cm}{\raggedright s $\to$ P2 $\to$ P5 $\to$ P6 $\to$ t} & \parbox[t]{3.0cm}{\raggedright a2, a7, a8, a9} & 4 \\
+    \midrule
+    Corte mínimo $C$ & \parbox[t]{5.4cm}{\raggedright (s $\to$ P1), (P6 $\to$ t)} & \parbox[t]{3.0cm}{\raggedright a1, a9} & $|C| = 2$ \\
+    \midrule
+    \multicolumn{4}{l}{\parbox[t]{14.2cm}{\raggedright\footnotesize \textbf{Partición del corte mínimo ($k^* = |C| = 2$):} $S = \{\text{s}, \text{P2}, \text{P3}, \text{P5}, \text{P8}, \text{P6}\}$, $T = \{\text{P1}, \text{P4}, \text{P7}, \text{t}\}$.}} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Contraste empírico sobre los cinco escenarios predefinidos: longitud de camino entre BFS y DFS, y cantidad de rutas arista-disjuntas entre el enfoque voraz y el flujo unitario de Edmonds-Karp (evidencia del contraejemplo anti-greedy).}
+  \label{tab:p1-contraste-voraz-unitario}
+  \small
+  \setlength{\tabcolsep}{4.5pt}
+  \begin{tabular}{l r r r r l}
+    \toprule
+    & \multicolumn{2}{c}{Camino simple (arcos)} & \multicolumn{3}{c}{Caminos arista-disjuntos} \\
+    \cmidrule(lr){2-3} \cmidrule(lr){4-6}
+    Escenario & BFS ($d_G$) & DFS & Voraz & Edmonds-Karp ($k^*$) & Contraste voraz vs.\ $k^*$ \\
+    \midrule
+    \parbox[t]{3.8cm}{\raggedright Ejemplo Figura 1} & 4 & 4 & 2 & 2 & Óptimo ($2 = 2$) \\
+    \parbox[t]{3.8cm}{\raggedright Configuración 1: Laberinto inicial} & 3 & 4 & 1 & 2 & Subóptimo ($1 < 2$) \\
+    \parbox[t]{3.8cm}{\raggedright Configuración 2: Bloqueo crítico} & 4 & 4 & 1 & 1 & Óptimo ($1 = 1$) \\
+    \parbox[t]{3.8cm}{\raggedright Configuración 3: Expansión de resiliencia} & 3 & 4 & 2 & 3 & Subóptimo ($2 < 3$) \\
+    \parbox[t]{3.8cm}{\raggedright Configuración 4: Verificación manual} & 2 & 4 & 2 & 2 & Óptimo ($2 = 2$) \\
+    \bottomrule
+  \end{tabular}
+\end{table}

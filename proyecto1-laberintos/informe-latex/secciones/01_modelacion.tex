@@ -1,0 +1,173 @@
+\section{Modelación matemática del laberinto}\label{sec:modelacion}
+
+En un centro de almacenamiento automatizado, los robots de inspección deben recorrer un laberinto interno formado por espacios de tránsito conectados mediante pasillos de sentido único. Por restricciones físicas de circulación, cada pasillo solo se puede atravesar en una dirección preestablecida y puede quedar bloqueado temporalmente por mantenimiento o incidentes operativos. Bajo estas condiciones, interesa encontrar la ruta más corta entre una entrada y una salida, determinar cuántas rutas alternativas pueden operar sin compartir pasillos e identificar el menor conjunto de pasillos cuyo bloqueo cortaría por completo el paso hacia la salida.
+
+\subsection{Formulación mediante grafo dirigido de capacidad unitaria}
+
+La estructura del laberinto se modela formalmente como un grafo dirigido simple:
+\begin{equation}
+  G = (V, E),
+\end{equation}
+junto con dos vértices distinguidos que representan la \textbf{entrada} $s \in V$ y la \textbf{salida} $t \in V$, con $s \neq t$, donde:
+\begin{itemize}[leftmargin=1.5em, itemsep=0.25em]
+  \item $V$ es el conjunto finito de vértices, cada uno asociado a un espacio o intersección del centro de almacenamiento.
+  \item $E \subseteq \{(u, v) \in V \times V : u \neq v\}$ es el conjunto de arcos dirigidos que representan los pasillos unidireccionales del laberinto, donde $(u, v) \in E$ indica que solo se puede circular desde el espacio $u$ hacia el espacio $v$.
+  \item Cada pasillo $e \in E$ tiene un estado operativo (\texttt{activo}) que indica si está habilitado o bloqueado; por eso, las rutas y la conectividad se calculan sobre el subgrafo activo $G_{\text{activo}} = (V, E_{\text{activo}})$, con $E_{\text{activo}} \subseteq E$ (en la configuración inicial todos los pasillos están activos y $E_{\text{activo}} = E$).
+\end{itemize}
+
+Un \textbf{camino dirigido} de $s$ a $t$ en $G_{\text{activo}}$ es una sucesión finita de espacios $(v_0, v_1, \dots, v_k)$ tal que $v_0 = s$, $v_k = t$ y $(v_{i-1}, v_i) \in E_{\text{activo}}$ para todo $i \in \{1, \dots, k\}$. La \textbf{longitud del camino} corresponde a la cantidad $k$ de arcos (pasillos) recorridos, lo que equivale a asignar peso unitario a cada pasillo activo. Además, para buscar rutas alternativas sin compartir pasillos, a cada pasillo activo se le asigna capacidad unitaria $c(u, v) = 1$.
+
+\paragraph{Justificación de la convención de nombres.}
+Para nombrar los diez vértices de la configuración principal se adopta la notación estándar $s$ para la entrada (\textit{source}) y $t$ para la salida (\textit{target}), junto con los identificadores $P_1, P_2, \dots, P_8$ (codificados como \texttt{s}, \texttt{P1}--\texttt{P8} y \texttt{t}) para las posiciones o intersecciones interiores del laberinto. Esta convención evita confusiones con la letra $G$, reservada al grafo dirigido, con la letra $C$, usada para denotar el corte mínimo de pasillos, y con la partición de vértices $(S, T)$ asociada a ese corte \citep{clrs2022,bondy2008}.
+
+\subsection{Identificación explícita de espacios y pasillos iniciales}
+
+La configuración inicial principal (\texttt{preset1-inicial}, llamada \textbf{Configuración 1: Laberinto inicial}) cuenta con diez espacios distribuidos en cinco niveles desde la entrada hasta la salida:
+\begin{equation}
+  V = \{s, P_1, P_2, P_3, P_4, P_5, P_6, P_7, P_8, t\}, \qquad |V| = 10.
+\end{equation}
+La Tabla~\ref{tab:p1-espacios-inicial} resume el identificador y la función espacial de cada vértice dentro del centro de almacenamiento.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Definición y rol operativo de los diez espacios ($V$) del laberinto inicial.}
+  \label{tab:p1-espacios-inicial}
+  \small
+  \begin{tabular}{c l l l}
+    \toprule
+    Vértice & Identificador & Rol & Descripción espacial \\
+    \midrule
+    $s$   & \texttt{s}  & Entrada      & Acceso principal \\
+    $P_1$ & \texttt{P1} & Intersección & Intersección norte 1 \\
+    $P_2$ & \texttt{P2} & Intersección & Intersección central 1 \\
+    $P_3$ & \texttt{P3} & Intersección & Intersección sur 1 \\
+    $P_4$ & \texttt{P4} & Intersección & Intersección norte 2 \\
+    $P_5$ & \texttt{P5} & Intersección & Intersección central 2 \\
+    $P_6$ & \texttt{P6} & Intersección & Nodo colector sur \\
+    $P_7$ & \texttt{P7} & Intersección & Salida corredor norte \\
+    $P_8$ & \texttt{P8} & Intersección & Intersección sur 2 \\
+    $t$   & \texttt{t}  & Salida       & Punto de salida \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+El conjunto de arcos $E$ reúne dieciséis pasillos unidireccionales (\texttt{a1}--\texttt{a16}), todos habilitados al inicio:
+\begin{align*}
+  E = \{&(s, P_1), (s, P_2), (s, P_3), (P_1, P_4), (P_4, P_7), (P_7, t), (P_2, P_5), (P_5, P_6), \\
+        &(P_6, t), (P_1, P_6), (P_3, P_5), (P_3, P_8), (P_8, P_6), (P_4, P_5), (P_7, P_6), (P_4, P_8)\},
+  \qquad |E| = 16.
+\end{align*}
+La Tabla~\ref{tab:p1-pasillos-inicial} detalla los dieciséis pasillos con su identificador en el simulador, su par ordenado $(u, v)$ y el tramo que conecta.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Definición explícita de los dieciséis pasillos dirigidos ($E$) de la Configuración 1.}
+  \label{tab:p1-pasillos-inicial}
+  \small
+  \begin{tabular}{c l l}
+    \toprule
+    ID & Arco $(u, v)$ & Tramo y rol estructural \\
+    \midrule
+    \texttt{a1}  & $(s, P_1)$   & Acceso principal $\to$ Intersección norte 1 (cuello inicial superior) \\
+    \texttt{a2}  & $(s, P_2)$   & Acceso principal $\to$ Intersección central 1 \\
+    \texttt{a3}  & $(s, P_3)$   & Acceso principal $\to$ Intersección sur 1 \\
+    \texttt{a4}  & $(P_1, P_4)$ & Intersección norte 1 $\to$ Intersección norte 2 \\
+    \texttt{a5}  & $(P_4, P_7)$ & Intersección norte 2 $\to$ Salida corredor norte \\
+    \texttt{a6}  & $(P_7, t)$   & Salida corredor norte $\to$ Punto de salida \\
+    \texttt{a7}  & $(P_2, P_5)$ & Intersección central 1 $\to$ Intersección central 2 \\
+    \texttt{a8}  & $(P_5, P_6)$ & Intersección central 2 $\to$ Nodo colector sur \\
+    \texttt{a9}  & $(P_6, t)$   & Nodo colector sur $\to$ Punto de salida (colector terminal sur) \\
+    \texttt{a10} & $(P_1, P_6)$ & Pasillo diagonal norte-sur (atajo mínimo y trampa anti-voraz) \\
+    \texttt{a11} & $(P_3, P_5)$ & Intersección sur 1 $\to$ Intersección central 2 \\
+    \texttt{a12} & $(P_3, P_8)$ & Intersección sur 1 $\to$ Intersección sur 2 \\
+    \texttt{a13} & $(P_8, P_6)$ & Intersección sur 2 $\to$ Nodo colector sur \\
+    \texttt{a14} & $(P_4, P_5)$ & Intersección norte 2 $\to$ Intersección central 2 \\
+    \texttt{a15} & $(P_7, P_6)$ & Salida corredor norte $\to$ Nodo colector sur \\
+    \texttt{a16} & $(P_4, P_8)$ & Intersección norte 2 $\to$ Intersección sur 2 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Rol estructural del pasillo diagonal \texttt{a10} ($P_1 \to P_6$).}
+Dentro de esta topología destaca el pasillo diagonal $\texttt{a10} = (P_1, P_6)$. Por una parte, habilita el trayecto directo $(s, P_1, P_6, t)$ de longitud $3$, convirtiéndose en el camino más corto para un robot individual. Sin embargo, este mismo pasillo actúa como una \textbf{trampa estructural para métodos voraces}: al utilizar \texttt{a10}, el recorrido consume simultáneamente el arco de entrada $\texttt{a1} = (s, P_1)$ y el arco colector final $\texttt{a9} = (P_6, t)$, bloqueando el acceso hacia el corredor superior $(P_4, P_7, t)$ y desconectando los flujos que convergen en $P_6$. En términos prácticos, este diseño muestra cómo la ruta más corta para un solo robot puede limitar la redundancia operativa cuando se necesitan varios robots independientes.
+
+\subsection{Verificación de restricciones de la configuración inicial}
+
+La Configuración 1 cumple todas las restricciones exigidas para el laberinto base, las cuales también se comprueban mediante la función \texttt{validarLaberintoInicial}:
+\begin{enumerate}[leftmargin=1.6em, itemsep=0.25em]
+  \item \textbf{Rango de vértices y pasillos:} $|V| = 10 \in [10, 12]$ y $|E| = 16 \in [14, 20]$, con la totalidad de los pasillos activos en el estado inicial y entrada distinta de la salida ($s \neq t$).
+  \item \textbf{Ausencia de lazos:} no existe ningún arco de la forma $(u, u) \in E$.
+  \item \textbf{Ausencia de arcos repetidos:} los dieciséis pares ordenados $(u, v) \in E$ son distintos dos a dos.
+  \item \textbf{Ausencia de arcos recíprocos:} para todo par $(u, v) \in E$ se verifica que $(v, u) \notin E$. En particular, los enlaces transversales y diagonales \texttt{a10}, \texttt{a14}, \texttt{a15} y \texttt{a16} operan en un único sentido sin pasillo inverso en la red original.
+  \item \textbf{Ausencia de vértices aislados:} todo espacio $v \in V$ tiene grado total $d(v) = d^-(v) + d^+(v) \ge 2 \ge 1$. Específicamente: $d^+(s)=3,\, d^-(s)=0$; $d^-(t)=2,\, d^+(t)=0$; $d(P_1)=1+2=3$; $d(P_2)=1+1=2$; $d(P_3)=1+2=3$; $d(P_4)=1+3=4$; $d(P_5)=3+1=4$; $d(P_6)=4+1=5$; $d(P_7)=1+2=3$; y $d(P_8)=2+1=3$.
+  \item \textbf{Existencia de al menos dos caminos dirigidos arista-disjuntos de $s$ a $t$:} existen al menos dos recorridos válidos sin pasillos compartidos, por ejemplo $(s, P_1, P_4, P_7, t)$ mediante $\{\texttt{a1}, \texttt{a4}, \texttt{a5}, \texttt{a6}\}$ y $(s, P_2, P_5, P_6, t)$ mediante $\{\texttt{a2}, \texttt{a7}, \texttt{a8}, \texttt{a9}\}$.
+\end{enumerate}
+
+\subsection{Diagrama estructural de la Configuración 1}
+
+La Figura~\ref{fig:p1-modelo-inicial} presenta la representación vectorial del grafo dirigido $G = (V, E)$ correspondiente a la Configuración 1, destacando la orientación de los dieciséis pasillos y el enlace diagonal \texttt{a10} ($P_1 \to P_6$).
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+    entrada/.style={circle, draw=blue!65!black, fill=blue!10, thick, minimum size=9mm, font=\small\bfseries},
+    salida/.style={circle, draw=green!55!black, fill=green!10, thick, minimum size=9mm, font=\small\bfseries},
+    espacio/.style={circle, draw=gray!65!black, fill=gray!8, thick, minimum size=9mm, font=\small\bfseries},
+    arco/.style={-{Stealth[length=2.3mm, width=1.6mm]}, thick, draw=black!75},
+    arcoTrampa/.style={-{Stealth[length=2.4mm, width=1.7mm]}, very thick, draw=orange!80!black},
+    etiq/.style={fill=white, inner sep=1.3pt, rounded corners=1pt, font=\scriptsize\bfseries, text=black!85},
+    etiqTrampa/.style={fill=white, inner sep=1.3pt, rounded corners=1pt, font=\scriptsize\bfseries, text=orange!80!black}
+  ]
+    % Posicionamiento en 5 columnas acorde con las coordenadas del simulador
+    \node[entrada] (s)  at (0, 0)       {$s$};
+    \node[espacio] (P1) at (3.0, 2.6)   {$P_1$};
+    \node[espacio] (P2) at (3.0, 0)     {$P_2$};
+    \node[espacio] (P3) at (3.0, -2.6)  {$P_3$};
+    \node[espacio] (P4) at (6.5, 2.6)   {$P_4$};
+    \node[espacio] (P5) at (6.5, 0)     {$P_5$};
+    \node[espacio] (P8) at (6.5, -2.6)  {$P_8$};
+    \node[espacio] (P7) at (10.2, 2.0)  {$P_7$};
+    \node[espacio] (P6) at (10.2, -1.8) {$P_6$};
+    \node[salida]  (t)  at (13.4, 0)    {$t$};
+
+    \node[below=3pt of s, font=\scriptsize, text=blue!65!black] {Entrada};
+    \node[below=3pt of t, font=\scriptsize, text=green!55!black] {Salida};
+
+    % Arcos salientes de s
+    \draw[arco] (s) -- node[etiq] {\texttt{a1}} (P1);
+    \draw[arco] (s) -- node[etiq] {\texttt{a2}} (P2);
+    \draw[arco] (s) -- node[etiq] {\texttt{a3}} (P3);
+
+    % Corredor norte
+    \draw[arco] (P1) -- node[etiq] {\texttt{a4}} (P4);
+    \draw[arco] (P4) -- node[etiq] {\texttt{a5}} (P7);
+    \draw[arco] (P7) -- node[etiq] {\texttt{a6}} (t);
+
+    % Corredor central y colector sur
+    \draw[arco] (P2) -- node[etiq] {\texttt{a7}} (P5);
+    \draw[arco] (P5) -- node[etiq] {\texttt{a8}} (P6);
+    \draw[arco] (P6) -- node[etiq] {\texttt{a9}} (t);
+
+    % Corredor sur y conexiones intermedias
+    \draw[arco] (P3) -- node[etiq, pos=0.46] {\texttt{a11}} (P5);
+    \draw[arco] (P3) -- node[etiq] {\texttt{a12}} (P8);
+    \draw[arco] (P8) -- node[etiq] {\texttt{a13}} (P6);
+    \draw[arco] (P4) -- node[etiq, pos=0.28] {\texttt{a14}} (P5);
+    \draw[arco] (P7) -- node[etiq] {\texttt{a15}} (P6);
+
+    % Pasillo curvo P4 -> P8 evitando el nodo intermedio P5
+    \draw[arco] (P4) to[bend left=38] node[etiq, pos=0.68] {\texttt{a16}} (P8);
+
+    % Pasillo diagonal trampa anti-greedy P1 -> P6
+    \draw[arcoTrampa] (P1) to[bend left=20] node[etiqTrampa, pos=0.30] {\texttt{a10}} (P6);
+
+    % Leyenda discreta
+    \node[draw=gray!35, fill=gray!4, rounded corners=2pt, inner sep=4pt, font=\scriptsize]
+      at (6.7, -3.55) {%
+        \textbf{---} Pasillo estándar (\texttt{a1}--\texttt{a9}, \texttt{a11}--\texttt{a16}) \qquad
+        \textcolor{orange!80!black}{\textbf{---}} Pasillo diagonal \texttt{a10} ($P_1 \to P_6$): atajo mínimo y trampa anti-voraz
+      };
+  \end{tikzpicture}
+  \caption{Modelo en grafo dirigido $G = (V, E)$ de la Configuración 1 (\texttt{preset1-inicial}) con $|V| = 10$ espacios y $|E| = 16$ pasillos dirigidos.}
+  \label{fig:p1-modelo-inicial}
+\end{figure}

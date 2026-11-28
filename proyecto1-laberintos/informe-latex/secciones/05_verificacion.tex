@@ -1,0 +1,203 @@
+\section{Verificación matemática y resolución manual}
+\label{sec:verificacion}
+
+Para comprobar de forma independiente que los algoritmos implementados entregan resultados exactos, se resolvió a mano un caso compacto de $5$ vértices y $7$ pasillos dirigidos (\texttt{preset4-manual}) y se comparó línea por línea con la salida del programa, junto con una verificación automática sobre los cinco escenarios del catálogo.
+
+\subsection{Resolución manual paso a paso del caso independiente (5 vértices, 7 pasillos)}
+\label{subsec:caso-manual}
+
+El escenario independiente de comprobación está definido por el conjunto de $5$ espacios $V = \{s, P_1, P_2, P_3, t\}$ (dentro del rango de $4$ a $6$ vértices) y $7$ pasillos dirigidos activos:
+\[
+  \begin{aligned}
+    \texttt{a1} &: s \to P_1, &
+    \texttt{a2} &: s \to P_2, &
+    \texttt{a3} &: P_1 \to P_2, &
+    \texttt{a4} &: P_1 \to P_3, \\
+    \texttt{a5} &: P_2 \to P_3, &
+    \texttt{a6} &: P_2 \to t, &
+    \texttt{a7} &: P_3 \to t.
+  \end{aligned}
+\]
+Sus listas de adyacencia saliente son $N^+(s) = \{P_1, P_2\}$, $N^+(P_1) = \{P_2, P_3\}$, $N^+(P_2) = \{P_3, t\}$, $N^+(P_3) = \{t\}$ y $N^+(t) = \emptyset$.
+
+\subsubsection{Justificación del camino mínimo \texorpdfstring{$d_G(s,t) = 2$}{dG(s,t) = 2} y contraste con DFS}
+
+Para establecer la distancia mínima en número de pasillos mediante exploración por niveles desde la entrada $s$:
+\begin{enumerate}
+  \item \textbf{Nivel 0 ($d = 0$):} se parte desde $\{s\}$. Como $s \neq t$, todo camino hacia $t$ requiere al menos un pasillo.
+  \item \textbf{Nivel 1 ($d = 1$):} la vecindad saliente de $s$ es $N^+(s) = \{P_1, P_2\}$. Puesto que $(s, t) \notin E$ ($t \notin N^+(s)$), \textbf{no existe ningún camino de longitud $1$} entre $s$ y $t$, lo que establece la cota inferior $d_G(s, t) \ge 2$. Los vértices alcanzables en un paso son $P_1$ (por $\texttt{a1}$) y $P_2$ (por $\texttt{a2}$).
+  \item \textbf{Nivel 2 ($d = 2$):} inspeccionando en orden los vértices del Nivel~1, $P_1$ solo posee salidas hacia $P_2$ ($\texttt{a3}$) y $P_3$ ($\texttt{a4}$), sin enlace directo con $t$ ($(P_1, t) \notin E$). En cambio, $P_2$ sí cuenta con el pasillo dirigido $\texttt{a6}\,(P_2 \to t)$, alcanzando la salida en el segundo nivel.
+\end{enumerate}
+Por lo tanto, el recorrido
+\[
+  P_{\text{mín}} = (s \to P_2 \to t), \qquad \text{pasillos } [\texttt{a2}, \texttt{a6}],
+\]
+es óptimo y único de longitud $2$, demostrando exactamente que $d_G(s,t) = 2$. En contraste, si se ejecuta búsqueda en profundidad (DFS) siguiendo el orden de definición de los pasillos salientes ($\texttt{a1}: s \to P_1$, luego $\texttt{a3}: P_1 \to P_2$, luego $\texttt{a5}: P_2 \to P_3$ y finalmente $\texttt{a7}: P_3 \to t$), DFS entrega el camino simple $s \to P_1 \to P_2 \to P_3 \to t$ de longitud $4$, duplicando la distancia mínima real.
+
+\subsubsection{Construcción de la familia máxima de rutas arista-disjuntas (\texorpdfstring{$k^* = 2$}{k* = 2})}
+
+Asignando capacidad unitaria $c(e) = 1$ a cada uno de los $7$ pasillos e iniciando con flujo nulo $x(e) = 0$, se ejecuta manualmente Edmonds-Karp mediante búsquedas en anchura sucesivas sobre el grafo residual $G_x$:
+\begin{enumerate}
+  \item \textbf{Iteración 1:} en el grafo residual inicial, el camino aumentante más corto hallado por BFS es
+  \[
+    R_1 = (s \to P_2 \to t) \quad [\texttt{a2}, \texttt{a6}], \qquad \text{longitud } 2.
+  \]
+  Se asigna flujo unitario $x(\texttt{a2}) = 1$ y $x(\texttt{a6}) = 1$. En $G_x$, $\texttt{a2}$ y $\texttt{a6}$ quedan saturados (capacidad residual directa $0$) y se habilitan los arcos inversos $(t, P_2)$ y $(P_2, s)$.
+
+  \item \textbf{Iteración 2:} al no quedar caminos residuales de longitud $2$, la única salida de $s$ con capacidad residual positiva es $\texttt{a1}\,(s \to P_1)$. Desde $P_1$, el vértice $P_2$ ya no dispone de salida directa hacia $t$ ($\texttt{a6}$ saturado), por lo que BFS avanza por $\texttt{a4}\,(P_1 \to P_3)$ y alcanza $t$ mediante $\texttt{a7}\,(P_3 \to t)$:
+  \[
+    R_2 = (s \to P_1 \to P_3 \to t) \quad [\texttt{a1}, \texttt{a4}, \texttt{a7}], \qquad \text{longitud } 3.
+  \]
+  Se fija $x(\texttt{a1}) = x(\texttt{a4}) = x(\texttt{a7}) = 1$, saturando esos tres pasillos, mientras los enlaces transversales $\texttt{a3}\,(P_1 \to P_2)$ y $\texttt{a5}\,(P_2 \to P_3)$ permanecen con flujo nulo.
+
+  \item \textbf{Terminación:} tras la segunda iteración, ambos pasillos salientes de $s$ ($\texttt{a1}$ y $\texttt{a2}$) tienen capacidad residual directa $0$ y no existen arcos entrantes a $s$ ($\delta^-(s) = 0$). Al no haber ningún vecino alcanzable desde $s$ en $G_x$, el algoritmo termina con flujo máximo $|x| = 2$.
+\end{enumerate}
+Verificando directamente las dos trayectorias construidas, ambas parten en $s$, terminan en $t$, siguen únicamente pasillos activos en su sentido $u \to v$ y satisfacen
+\[
+  \{\texttt{a2}, \texttt{a6}\} \cap \{\texttt{a1}, \texttt{a4}, \texttt{a7}\} = \emptyset,
+\]
+comprobando cero pasillos compartidos y estableciendo la cota inferior $k^* \ge 2$.
+
+\subsubsection{Corte mínimo \texorpdfstring{$C$}{C}, desconexión en \texorpdfstring{$G - C$}{G - C} y Teorema de Menger}
+
+En el grafo residual final $G_x$, los vértices alcanzables desde $s$ constituyen el conjunto unitario $S^* = \{s\}$, de modo que su complemento es $T^* = V \setminus S^* = \{P_1, P_2, P_3, t\}$, cumpliendo $s \in S^*$, $t \in T^*$, $S^* \cap T^* = \emptyset$ y $S^* \cup T^* = V$. Los pasillos dirigidos del grafo original que cruzan desde $S^*$ hacia $T^*$ forman exactamente el corte
+\[
+  C = \{\texttt{a1}\,(s \to P_1),\; \texttt{a2}\,(s \to P_2)\}, \qquad |C| = 2.
+\]
+
+Para demostrar explícitamente la desconexión en el subgrafo $G - C$, basta observar que los únicos pasillos salientes de $s$ en $G$ son $\texttt{a1}$ y $\texttt{a2}$, por lo que al remover $C$ el grado de salida de $s$ en $G - C$ se anula por completo:
+\[
+  \delta^+_{G - C}(s) = |\{e \in E \setminus C : \text{origen}(e) = s\}| = |\{\texttt{a1}, \texttt{a2}\} \setminus \{\texttt{a1}, \texttt{a2}\}| = 0.
+\]
+Sin ningún arco saliente disponible desde $s$ en $G - C$, ningún recorrido dirigido puede abandonar el espacio inicial $s$, haciendo imposible alcanzar $P_1, P_2, P_3$ o $t$. En consecuencia, $C$ es un corte $(s, t)$-separador válido de cardinalidad $2$.
+
+Por la versión dirigida por aristas del \textbf{Teorema de Menger}~\citep{menger1927, bondy2008}, la cantidad máxima $k^*$ de caminos dirigidos arista-disjuntos de $s$ a $t$ coincide con la cardinalidad mínima de un corte de aristas que separa $s$ de $t$ (y, en particular, $k \le |C'|$ para toda familia de $k$ caminos arista-disjuntos y todo corte separador $C'$). Al haber construido explícitamente $2$ rutas arista-disjuntas ($R_1$ y $R_2$) y un corte separador $C$ con $|C| = 2$, la igualdad
+\[
+  k^* = 2 = |C|
+\]
+demuestra de manera directa que $\{R_1, R_2\}$ es una familia máxima óptima y que $C = \{\texttt{a1}, \texttt{a2}\}$ es un corte mínimo. La Figura~\ref{fig:p1-manual-tikz} representa gráficamente esta demostración.
+
+\begin{figure}[htbp]
+  \centering
+  \definecolor{p1LadoSFondo}{HTML}{EFF6FF}
+  \definecolor{p1LadoSBorde}{HTML}{2563EB}
+  \definecolor{p1LadoTFondo}{HTML}{F8FAFC}
+  \definecolor{p1LadoTBorde}{HTML}{475569}
+  \definecolor{p1RutaUnoAzul}{HTML}{1D4ED8}
+  \definecolor{p1RutaDosVerde}{HTML}{047857}
+  \definecolor{p1NeutroGris}{HTML}{64748B}
+  \definecolor{p1CorteRojo}{HTML}{DC2626}
+  \begin{tikzpicture}[
+    scale=0.92,
+    nodoS/.style={
+      circle, draw=p1LadoSBorde, fill=p1LadoSFondo, double, very thick,
+      minimum size=9.5mm, font=\bfseries\sffamily, text=black
+    },
+    nodoT/.style={
+      circle, draw=p1LadoTBorde, fill=p1LadoTFondo, very thick,
+      minimum size=9mm, font=\bfseries\sffamily, text=black
+    },
+    salida/.style={
+      circle, draw=p1RutaDosVerde, fill=p1LadoTFondo, double, very thick,
+      minimum size=9.5mm, font=\bfseries\sffamily, text=black
+    },
+    rutaUno/.style={
+      -{Stealth[length=2.8mm, width=2.0mm]}, draw=p1RutaUnoAzul, ultra thick
+    },
+    rutaDos/.style={
+      -{Stealth[length=2.8mm, width=2.0mm]}, draw=p1RutaDosVerde, ultra thick
+    },
+    neutro/.style={
+      -{Stealth[length=2.4mm, width=1.8mm]}, draw=p1NeutroGris, semithick
+    },
+    etiqUno/.style={
+      fill=white, inner sep=1.5pt, rounded corners=1.5pt,
+      font=\footnotesize\bfseries\sffamily, text=p1RutaUnoAzul
+    },
+    etiqDos/.style={
+      fill=white, inner sep=1.5pt, rounded corners=1.5pt,
+      font=\footnotesize\bfseries\sffamily, text=p1RutaDosVerde
+    },
+    etiqNeutro/.style={
+      fill=white, inner sep=1.5pt, rounded corners=1.5pt,
+      font=\footnotesize\sffamily, text=p1NeutroGris
+    },
+    marcaCorte/.style={
+      fill=white, draw=p1CorteRojo, thick, inner sep=1.4pt, rounded corners=1.5pt,
+      font=\scriptsize\bfseries\sffamily, text=p1CorteRojo
+    }
+  ]
+    % Espacios del caso manual (coordenadas equivalentes a preset4-manual)
+    \node[nodoS, label=left:{\scriptsize\sffamily Entrada ($S$)}] (s) at (0, 0) {s};
+    \node[nodoT, label=above:{\scriptsize\sffamily P1 ($T$)}] (P1) at (3.2, 2.2) {P1};
+    \node[nodoT, label=below:{\scriptsize\sffamily P2 ($T$)}] (P2) at (3.2, -2.2) {P2};
+    \node[nodoT, label=above:{\scriptsize\sffamily P3 ($T$)}] (P3) at (6.8, 2.2) {P3};
+    \node[salida, label=right:{\scriptsize\sffamily Salida ($T$)}] (t) at (10.0, 0) {t};
+
+    % Pasillos neutros (sin flujo en R1, R2)
+    \draw[neutro] (P1) -- node[pos=0.50, left=3pt, etiqNeutro] {a3} (P2);
+    \draw[neutro] (P2) -- node[pos=0.52, below right=2pt, etiqNeutro] {a5} (P3);
+
+    % Ruta 1 / Camino mínimo BFS (d_G = 2): s -> P2 -> t
+    \draw[rutaUno] (s) -- node[pos=0.68, below left=2pt, etiqUno] {a2} (P2);
+    \draw[rutaUno] (P2) -- node[pos=0.52, below right=2pt, etiqUno] {a6} (t);
+
+    % Ruta 2 arista-disjunta: s -> P1 -> P3 -> t
+    \draw[rutaDos] (s) -- node[pos=0.68, above left=2pt, etiqDos] {a1} (P1);
+    \draw[rutaDos] (P1) -- node[pos=0.50, above=3pt, etiqDos] {a4} (P3);
+    \draw[rutaDos] (P3) -- node[pos=0.50, above right=2pt, etiqDos] {a7} (t);
+
+    % Línea punteada del corte mínimo C = {a1, a2}
+    \draw[dashed, very thick, p1CorteRojo] (1.44, 3.70) -- (1.44, -3.05);
+    \node[marcaCorte] at (1.44, 0.99) {/\,/};
+    \node[marcaCorte] at (1.44, -0.99) {/\,/};
+
+    % Etiquetas de partición (S, T)
+    \node[anchor=east, font=\small\bfseries\sffamily, text=p1LadoSBorde] at (1.24, 3.55) {$S = \{s\}$};
+    \node[anchor=west, font=\small\bfseries\sffamily, text=p1LadoTBorde] at (1.64, 3.55) {$T = \{P_1, P_2, P_3, t\}$};
+
+    % Leyenda inferior compacta en dos líneas centradas
+    \node[draw=gray!40, fill=gray!5, rounded corners=2pt, inner sep=4.5pt, align=center, font=\scriptsize\sffamily]
+      at (5.0, -3.95) {%
+        \textcolor{p1RutaUnoAzul}{\textbf{---}} Ruta 1 / Camino mín.\ ($d_G = 2$: \texttt{a2, a6}) \quad
+        \textcolor{p1RutaDosVerde}{\textbf{---}} Ruta 2 (\texttt{a1, a4, a7}) \\[2pt]
+        \textcolor{p1NeutroGris}{\textbf{---}} Pasillos sin uso (\texttt{a3, a5}) \quad
+        \textcolor{p1CorteRojo}{\textbf{- - -}} Corte mínimo $C = \{\texttt{a1}, \texttt{a2}\}$ ($/\!/$, $|C| = 2 = k^*$)
+      };
+  \end{tikzpicture}
+  \caption{Diagrama vectorial TikZ de la resolución manual de \texttt{preset4-manual} ($5$ espacios y $7$ pasillos), diferenciando el camino mínimo / Ruta~1, la Ruta~2 arista-disjunta y el corte mínimo $C = \{\texttt{a1}, \texttt{a2}\}$.}
+  \label{fig:p1-manual-tikz}
+\end{figure}
+
+\subsection{Contraste 1:1 con el código y verificación matemática global}
+\label{subsec:contraste-auditoria}
+
+La función independiente \texttt{verificarAnalisisLaberinto} comprueba seis propiedades formales en cada ejecución del analizador:
+\begin{enumerate}
+  \item \texttt{caminoMinimoValido}: comprueba la secuencia dirigida de pasillos activos desde $s$ hasta $t$ y contrasta su longitud contra un BFS independiente (o verifica que no exista propiedad \texttt{longitud} en desconexión).
+  \item \texttt{caminosRespetanSentidoYActivos}: valida que todas las rutas disjuntas comiencen en $s$, terminen en $t$, no repitan vértices y solo utilicen pasillos activos en su sentido origen $\to$ destino.
+  \item \texttt{sinPasillosCompartidos}: verifica intersección vacía de pasillos entre cualquier par de rutas de la familia reportada.
+  \item \texttt{cardinalidadCoincideConCorte}: confirma que $(S,T)$ particiona $V$ con $s \in S$ y $t \in T$, que todo pasillo de $C$ cruza de $S$ hacia $T$ y que se cumple la igualdad de Menger $k^* = |C|$.
+  \item \texttt{corteDesconectaLaberinto}: ejecuta un BFS independiente sobre el grafo $G - C$ (excluyendo los pasillos de $C$) y comprueba que $t$ queda inalcanzable desde $s$.
+  \item \texttt{casoDesconexionConsistente}: verifica consistencia mutua entre existencia de camino y valores nulos/positivos de $k^*$ y $|C|$.
+\end{enumerate}
+
+Las tablas exportadas en \texttt{generado/tablas\_verificacion.tex} documentan tanto la verificación global de los cinco escenarios predefinidos (Tabla~\ref{tab:p1-verificacion-global}) como el desglose 1:1 del caso manual (Tabla~\ref{tab:p1-contraste-manual}).
+
+\input{generado/tablas_verificacion.tex}
+
+Al comparar la Tabla~\ref{tab:p1-contraste-manual} con el desarrollo manual de la Subsección~\ref{subsec:caso-manual}, los resultados coinciden exactamente:
+\begin{itemize}
+  \item El camino mínimo calculado por el programa es $s \to P_2 \to t$ ($\texttt{a2}, \texttt{a6}$) con $d_G = 2$.
+  \item La familia máxima de rutas arista-disjuntas ($k^* = 2$) coincide en orden, nodos y pasillos con $R_1 = (s \to P_2 \to t)$ ($\texttt{a2}, \texttt{a6}$, longitud $2$) y $R_2 = (s \to P_1 \to P_3 \to t)$ ($\texttt{a1}, \texttt{a4}, \texttt{a7}$, longitud $3$), dejando sin uso los pasillos $\texttt{a3}$ y $\texttt{a5}$.
+  \item El corte mínimo detectado es $C = \{(\text{s},\text{P1}), (\text{s},\text{P2})\}$ ($\texttt{a1}, \texttt{a2}$) con $|C| = 2$, partición $S = \{s\}$ y $T = \{P_1, P_2, P_3, t\}$, y la comprobación BFS independiente sobre $G - C$ confirma que no existe camino dirigido de $s$ a $t$.
+\end{itemize}
+
+Por su parte, la Tabla~\ref{tab:p1-verificacion-global} muestra que los cinco escenarios ---el laberinto inicial (\texttt{preset1-inicial}, $k^* = |C| = 2$), el bloqueo crítico (\texttt{preset2-bloqueo}, $k^* = |C| = 1$), la expansión de resiliencia (\texttt{preset3-expansion}, $k^* = |C| = 3$), la grilla de referencia (\texttt{preset0-figura1}, $k^* = |C| = 2$) y el caso manual (\texttt{preset4-manual}, $k^* = |C| = 2$)--- aprueban los seis chequeos independientes (\textit{Aprobado}), incluida la desconexión en $G - C$. Finalmente, la Figura~\ref{fig:p1-manual-app} muestra el caso manual en el simulador web junto con el panel \textit{Verificación matemática independiente ($G - C$)}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\linewidth]{figuras/p1_manual.png}
+  \caption{Captura del caso de verificación manual en el simulador web.}
+  \label{fig:p1-manual-app}
+\end{figure}

@@ -1,0 +1,105 @@
+\section{Arquitectura e implementación propia}\label{sec:implementacion}
+
+\subsection{Arquitectura limpia en cuatro capas y cero librerías algorítmicas}
+
+El simulador se desarrolló en \textbf{TypeScript estricto} (\texttt{strict: true}, \texttt{noUnusedLocals: true}, \texttt{noUnusedParameters: true} y \texttt{noFallthroughCasesInSwitch: true} en \texttt{tsconfig.json}), organizado en \textbf{cuatro capas con dependencias unidireccionales}. Todos los algoritmos de teoría de grafos se programaron desde cero dentro de \texttt{src/dominio/} sin usar librerías externas de grafos, flujo máximo, caminos mínimos ni íconos: solo se utilizan estructuras nativas de TypeScript (\texttt{Map}, \texttt{Set} y arreglos tipados) junto con gráficos vectoriales SVG en línea. Además, las funciones principales de \texttt{src/dominio/}, \texttt{src/aplicacion/} y \texttt{scripts/} cuentan con comentarios JSDoc en español que explican su finalidad, parámetros (\texttt{@param}) y valor de retorno (\texttt{@returns}).
+
+La Tabla~\ref{tab:p1-arquitectura} resume la organización de los módulos del sistema y las responsabilidades de cada capa.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Arquitectura modular en cuatro capas de \texttt{proyecto1-laberintos/}.}
+  \label{tab:p1-arquitectura}
+  \small
+  \begin{tabular}{l l l}
+    \toprule
+    Capa & Directorio & Módulos principales y responsabilidad \\
+    \midrule
+    Dominio & \texttt{src/dominio/} &
+    \parbox[t]{8.8cm}{\raggedright Motor puro sin React ni DOM: constantes (\texttt{constantes.ts}), tipos (\texttt{tipos.ts}), interfaces (\texttt{interfacesResolvedores.ts}), validadores (\texttt{validadores.ts}), buscadores (\texttt{caminoMinimoBfs.ts}, \texttt{caminoDfs.ts}, \texttt{caminosVoraces.ts}), flujo unitario (\texttt{grafoResidualUnitario.ts}, \texttt{edmondsKarpUnitario.ts}), descompositor (\texttt{descompositorCaminos.ts}), corte mínimo (\texttt{corteMinimoPasillos.ts}), verificador (\texttt{verificador.ts}) y fachada (\texttt{analizarLaberinto.ts}).} \\
+    \addlinespace[0.4em]
+    Datos & \texttt{src/datos/} &
+    \parbox[t]{8.8cm}{\raggedright Escenarios predefinidos inmutables (\texttt{preset0}--\texttt{preset4}) protegidos con \texttt{Object.freeze} (\texttt{escenarios.ts}). Solo importa tipos de \texttt{src/dominio/}.} \\
+    \addlinespace[0.4em]
+    Aplicación & \texttt{src/aplicacion/} &
+    \parbox[t]{8.8cm}{\raggedright Reductor de estado con recálculo manual o automático (\texttt{reductorLaberinto.ts}), adaptación al modelo visual por capas SVG (\texttt{modeloVistaLaberinto.ts}), comparador de configuraciones (\texttt{comparadorEscenarios.ts}) y exportación SVG/PNG según el tema activo (\texttt{exportadorImagen.ts}).} \\
+    \addlinespace[0.4em]
+    Presentación & \texttt{src/presentacion/} &
+    \parbox[t]{8.8cm}{\raggedright Interfaz \textit{workspace} en React y Tailwind CSS con tema oscuro por defecto y alternancia Claro/Oscuro (\texttt{tema.ts}, \texttt{App.tsx} y siete componentes en \texttt{componentes/}): barra superior compacta, franja de indicadores clave, selector de capas, lienzo SVG interactivo, panel inferior por pestañas, barra lateral por pestañas y modal comparador.} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Por su parte, la carpeta \texttt{scripts/} reúne las utilidades ejecutables en Node (\texttt{exportarLatex.ts} y \texttt{empaquetarLatex.ts}) para exportar las tablas \texttt{booktabs} y armar el paquete para Overleaf, mientras que \texttt{tests/dominio/} contiene las pruebas unitarias en Vitest.
+
+En la vista principal, \texttt{src/presentacion/tema.ts} establece el tema oscuro por defecto junto con el botón para alternar entre modo \textit{Claro} y \textit{Oscuro} en la barra superior. Para evitar el apilamiento vertical extenso de tarjetas, la interfaz adopta una distribución tipo \textit{workspace} formada por una franja compacta de indicadores clave (KPIs), el selector de capas sobre el lienzo SVG, un panel inferior único con dos pestañas (\textit{Resultados y Rutas} y \textit{Verificación ($G - C$)}) y una barra lateral derecha con tres pestañas (\textit{Configurar}, \textit{Pasillos} y \textit{Agregar}). Además, \texttt{exportadorImagen.ts} genera los archivos \texttt{SVG} y \texttt{PNG} respetando el tema activo, de modo que conviene cambiar a modo \textit{Claro} al exportar figuras para el informe en \LaTeX{}.
+
+\subsection{Módulos clave, tipos discriminados y reconstrucción de caminos}
+
+En \texttt{src/dominio/tipos.ts}, la representación de la red separa la definición estructural del laberinto (\texttt{Laberinto}, compuesta por \texttt{EspacioLaberinto} y \texttt{PasilloDirigido} con bandera \texttt{activo} y marca \texttt{agregadoPorUsuario}) de los resultados algorítmicos. En particular, el resultado de la búsqueda de camino mínimo se modela mediante la unión discriminada estricta \texttt{ResultadoCaminoMinimo}:
+\begin{itemize}[leftmargin=1.5em, itemsep=0.2em]
+  \item Cuando existe al menos un recorrido dirigido activo, devuelve \texttt{\{ existe: true, longitud, nodos, pasilloIds \}}.
+  \item Cuando no existe camino (o los extremos coinciden o no existen), devuelve \texttt{\{ existe: false, mensaje \}}, sin incluir ninguna propiedad numérica \texttt{longitud} ni recurrir a valores centinela como \texttt{-1} o \texttt{Infinity}.
+\end{itemize}
+
+Las funciones principales del dominio operan de manera coordinada bajo contratos explícitos (\texttt{ResolvedorCaminoMinimo} y \texttt{ResolvedorCaminosDisjuntos} en \texttt{interfacesResolvedores.ts}):
+\begin{itemize}[leftmargin=1.5em, itemsep=0.35em]
+  \item \textbf{\texttt{buscarCaminoMinimoBfs(laberinto)}} (\texttt{src/dominio/caminoMinimoBfs.ts}, expuesto como \texttt{resolvedorCaminoMinimoBfs}): construye listas de adyacencia filtrando pasillos activos, ejecuta BFS con cola indexada y mapa \texttt{predecesores} (guardando nodo previo e identificador de pasillo) y reconstruye en orden inverso las secuencias \texttt{nodos} y \texttt{pasilloIds} con \texttt{longitud = pasilloIds.length}.
+
+  \item \textbf{\texttt{buscarCaminoDfs(laberinto)}} (\texttt{src/dominio/caminoDfs.ts}) y \textbf{\texttt{calcularCaminosDisjuntosVoraz(laberinto)}} (\texttt{src/dominio/caminosVoraces.ts}): implementan respectivamente DFS iterativo con pila y repetición voraz de BFS eliminando pasillos usados, permitiendo contrastar empíricamente la suboptimalidad de ambos métodos frente a BFS y al flujo unitario.
+
+  \item \textbf{\texttt{construirGrafoResidualUnitario(laberinto)}} (\texttt{src/dominio/grafoResidualUnitario.ts}): genera la estructura \texttt{GrafoResidualUnitario} (\texttt{Map<string, Map<string, number>{}>}) incorporando únicamente pasillos con \texttt{activo === true} con capacidad residual directa \texttt{1} e inversa inicial \texttt{0}; se acompaña de \texttt{aplicarAumentoUnitario}, que decrementa en \texttt{1} cada arco directo del camino aumentante e incrementa en \texttt{1} su arco inverso.
+
+  \item \textbf{\texttt{resolverFlujoUnitarioEdmondsKarp(laberinto)}} (\texttt{src/dominio/edmondsKarpUnitario.ts}, integrado en \texttt{resolvedorCaminosDisjuntosUnitario}): ejecuta iterativamente BFS sobre la red residual unitaria hasta agotar los caminos aumentantes, identifica los pasillos activos cuya capacidad residual directa final es \texttt{0} (\texttt{pasillosConFlujo}) y calcula el flujo máximo neto en \texttt{entradaId} (\texttt{saliente - entrante}).
+
+  \item \textbf{\texttt{descomponerFlujoEnCaminos(laberinto, pasillosConFlujo, cantidadEsperada)}} (\texttt{src/dominio/descompositorCaminos.ts}): reconstruye exactamente \texttt{cantidadEsperada} objetos \texttt{CaminoDirigido} simples numerados desde \texttt{1}, consumiendo los pasillos con flujo unitario sin repetir arcos.
+
+  \item \textbf{\texttt{calcularCorteMinimoPasillos(laberinto, residualFinal, flujoMaximo)}} (\texttt{src/dominio/corteMinimoPasillos.ts}): aplica BFS desde \texttt{entradaId} sobre las aristas con capacidad residual positiva para obtener \texttt{conjuntoS} y \texttt{conjuntoT = V \textbackslash{} S}; si \texttt{flujoMaximo > 0}, selecciona todos los pasillos activos que cruzan de $S$ hacia $T$ en \texttt{pasillosCorte}.
+
+  \item \textbf{\texttt{verificarAnalisisLaberinto(laberinto, resultado)}} (\texttt{src/dominio/verificador.ts}): comprueba de forma independiente seis propiedades matemáticas: (1) validez y optimalidad del camino mínimo mediante BFS propio (\texttt{caminoMinimoValido}); (2) orientación válida y estado activo de cada pasillo en los caminos disjuntos (\texttt{caminosRespetanSentidoYActivos}); (3) intersección vacía de pasillos entre rutas (\texttt{sinPasillosCompartidos}); (4) igualdad de Menger $k^* = |C|$ y validez de partición $(S,T)$ (\texttt{cardinalidadCoincideConCorte}); (5) desconexión efectiva entre entrada y salida comprobada por un BFS independiente sobre $G - C$ (\texttt{corteDesconectaLaberinto}); y (6) consistencia en desconexión (\texttt{casoDesconexionConsistente}). La función principal \textbf{\texttt{analizarLaberinto(laberinto)}} (\texttt{src/dominio/analizarLaberinto.ts}) integra estos módulos y adjunta el \texttt{ReporteVerificacionLaberinto}.
+
+  \item \textbf{\texttt{validarNuevoPasillo}} y \textbf{\texttt{validarLaberintoInicial}} (\texttt{src/dominio/validadores.ts}): verifican al editar el laberinto la ausencia de lazos, duplicados y arcos recíprocos, además de las cotas iniciales ($10 \le |V| \le 12$, $14 \le |E| \le 20$, sin vértices aislados y al menos dos caminos arista-disjuntos verificados mediante red residual unitaria para no caer en la trampa anti-voraz).
+\end{itemize}
+
+\subsection{Manejo explícito de los cinco casos borde}
+
+Tanto el motor de dominio como la interfaz contemplan cinco casos borde importantes, cubiertos mediante pruebas en \texttt{tests/dominio/}:
+\begin{enumerate}[leftmargin=1.6em, itemsep=0.25em]
+  \item \textbf{Desconexión total sin longitud ficticia:} cuando ningún camino activo conecta $s$ con $t$, \texttt{buscarCaminoMinimoBfs} y \texttt{buscarCaminoDfs} retornan \texttt{\{ existe: false, mensaje \}} sin asignar propiedad \texttt{longitud}; el verificador comprueba explícitamente la ausencia de dicho atributo numérico.
+  \item \textbf{Vértices compartidos en descomposición sin ciclos:} en \texttt{descomponerFlujoEnCaminos}, el uso de un conjunto \texttt{visitados} local por cada ruta extraída elimina ciclos internos presentes en el subgrafo de flujo, mientras el registro global \texttt{pasillosUsados} prohíbe reutilizar arcos pero permite que dos rutas disjuntas atraviesen un mismo vértice intermedio (como ocurre en topologías tipo reloj de arena).
+  \item \textbf{Corte mínimo vacío en desconexión:} cuando \texttt{flujoMaximo === 0}, \texttt{calcularCorteMinimoPasillos} retorna de forma explícita \texttt{pasillosCorte: []} y \texttt{cardinalidad: 0}, reflejando que el conjunto vacío $C = \emptyset$ ya impide llegar a $t$ y satisfaciendo $k^* = |C| = 0$.
+  \item \textbf{Prohibición de arcos recíprocos incluso contra pasillos bloqueados:} \texttt{validarNuevoPasillo} y \texttt{validarInvariantesEstructura} revisan tanto pasillos activos como desactivados (\texttt{activo: false}), rechazando la creación de $(v, u)$ cuando ya existe $(u, v)$ bloqueado para evitar inconsistencias si se vuelve a activar más adelante.
+  \item \textbf{Capas visuales diferenciadas en el lienzo SVG:} \texttt{construirModeloVistaLaberinto} (\texttt{src/aplicacion/modeloVistaLaberinto.ts}) y \texttt{LienzoLaberintoSvg.tsx} organizan el grafo en cuatro capas (\texttt{todas}, \texttt{camino-minimo}, \texttt{rutas-disjuntas}, \texttt{corte-minimo}) con colores diferenciados, etiquetas numeradas (\texttt{Paso k}, \texttt{Rk}), trazos discontinuos con marca transversal \texttt{//} en los pasillos de corte, desvío curvo ante nodos alineados y separación de etiquetas para evitar superposiciones.
+\end{enumerate}
+
+\subsection{Repositorio, dependencias e instrucciones de ejecución}
+
+El código fuente, las pruebas unitarias y los scripts de apoyo están alojados en el siguiente repositorio:
+\begin{quote}
+  \EnlaceRepositorio
+\end{quote}
+
+\paragraph{Dependencias declaradas en \texttt{package.json}.}
+Ninguna dependencia corresponde a librerías de grafos o algoritmos de flujo; todas cumplen funciones de interfaz, compilación o pruebas:
+\begin{itemize}[leftmargin=1.5em, itemsep=0.2em]
+  \item \textbf{Dependencias de ejecución (\texttt{dependencies}):} \texttt{react} (\texttt{\textasciicircum{}19.3.1}) y \texttt{react-dom} (\texttt{\textasciicircum{}19.3.1}).
+  \item \textbf{Dependencias de desarrollo y herramientas (\texttt{devDependencies}):} \texttt{typescript} (\texttt{\textasciicircum{}7.0.2}), \texttt{vite} (\texttt{\textasciicircum{}8.3.8}), \texttt{@vitejs/plugin-react} (\texttt{\textasciicircum{}6.3.0}), \texttt{tailwindcss} (\texttt{\textasciicircum{}4.3.5}), \texttt{@tailwindcss/vite} (\texttt{\textasciicircum{}4.3.5}), \texttt{vitest} (\texttt{\textasciicircum{}5.1.1}), \texttt{tsx} (\texttt{\textasciicircum{}4.23.15}), \texttt{@types/node} (\texttt{\textasciicircum{}24.19.2}), \texttt{@types/react} (\texttt{\textasciicircum{}19.3.0}) y \texttt{@types/react-dom} (\texttt{\textasciicircum{}19.3.0}).
+\end{itemize}
+
+\paragraph{Instrucciones de ejecución en Windows (\texttt{cmd.exe} + \texttt{npm}).}
+Desde la consola \texttt{cmd.exe}, los siguientes comandos permiten clonar el repositorio, instalar las dependencias, ejecutar el simulador y correr las comprobaciones del proyecto:
+\begin{quote}
+\small
+\begin{verbatim}
+git clone https://github.com/Fabo01/Proyectos_Grafos.git
+cd Proyectos_Grafos\proyecto1-laberintos
+npm install
+npm run dev
+npx tsc --noEmit
+npx vitest run
+npm run build
+npm run export:latex
+npm run package:latex
+\end{verbatim}
+\end{quote}
+En este flujo, \texttt{npm run dev} inicia la aplicación web interactiva; \texttt{npx tsc --noEmit} revisa el tipado estricto en \texttt{src/}, \texttt{scripts/} y \texttt{tests/}; \texttt{npx vitest run} ejecuta las pruebas unitarias del dominio; \texttt{npm run build} genera la compilación de producción; \texttt{npm run export:latex} valida los cinco escenarios y actualiza las tablas en \texttt{informe-latex/generado/}; y \texttt{npm run package:latex} prepara la carpeta y el archivo \texttt{.zip} listos para compilar en Overleaf.

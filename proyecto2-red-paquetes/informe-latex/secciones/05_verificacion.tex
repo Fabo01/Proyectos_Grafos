@@ -1,0 +1,196 @@
+\section{Verificación matemática y contraste manual}
+\label{sec:verificacion}
+
+Para validar la exactitud del algoritmo implementado y comprobar que se cumplen todas las restricciones del modelo, se construyó un caso pequeño e independiente (\texttt{preset4-manual}), apto para resolverlo por completo a mano, y se contrastaron además las verificaciones que el simulador ejecuta sobre la red principal y sus dos modificaciones.
+
+\subsection{Caso de comprobación manual de 5 vértices y 7 rutas}
+\label{subsec:caso-manual}
+
+El grafo de prueba está compuesto por $5$ vértices $V = \{s, A, B, C, t\}$ (dentro del rango exigido de $4$ a $6$ vértices) y $7$ arcos dirigidos con capacidades enteras:
+\[
+  \begin{aligned}
+    r_1 &: s \to A,\ c(s,A) = 7, &
+    r_2 &: s \to B,\ c(s,B) = 5, &
+    r_3 &: A \to B,\ c(A,B) = 2, &
+    r_4 &: A \to C,\ c(A,C) = 3, \\
+    r_5 &: B \to C,\ c(B,C) = 3, &
+    r_6 &: B \to t,\ c(B,t) = 3, &
+    r_7 &: C \to t,\ c(C,t) = 8.
+  \end{aligned}
+\]
+
+\subsubsection{Desarrollo manual paso a paso mediante caminos aumentantes BFS}
+
+Partiendo de un flujo inicial nulo $x(u,v) = 0$ en los $7$ arcos ($|x| = 0$), se aplica manualmente la regla de Edmonds-Karp buscando en cada paso el camino aumentante con menor cantidad de arcos en el grafo residual $G_x$ (considerando los vecinos en el orden de definición de las rutas):
+
+\begin{enumerate}
+  \item \textbf{Iteración 1:} En $G_x$ existe un único camino de longitud $2$ arcos desde $s$ hasta $t$, dado por
+  \[
+    P_1 = (s \to B \to t).
+  \]
+  Sus capacidades residuales son $c_x(s,B) = 5$ y $c_x(B,t) = 3$, por lo que el cuello de botella es
+  \[
+    \Delta_1 = \min\{5, 3\} = 3.
+  \]
+  Al aumentar el flujo en $3$ unidades a lo largo de $P_1$, se obtiene $|x| = 3\text{ pq/h}$, con $x(s,B) = 3$ y $x(B,t) = 3$. En el grafo residual, el arco $(B,t)$ queda saturado ($c_x(B,t) = 0$, apareciendo el arco inverso $c_x(t,B) = 3$) y $(s,B)$ conserva $c_x(s,B) = 5 - 3 = 2$.
+
+  \item \textbf{Iteración 2:} Al no quedar caminos de $2$ arcos, BFS explora los caminos de $3$ arcos y selecciona el primer camino encontrado según el orden de adyacencia de $s$ ($A$ antes que $B$):
+  \[
+    P_2 = (s \to A \to C \to t).
+  \]
+  Las capacidades residuales son $c_x(s,A) = 7$, $c_x(A,C) = 3$ y $c_x(C,t) = 8$, luego
+  \[
+    \Delta_2 = \min\{7, 3, 8\} = 3.
+  \]
+  El flujo acumulado sube a $|x| = 3 + 3 = 6\text{ pq/h}$, con $x(s,A) = 3$, $x(A,C) = 3$ y $x(C,t) = 3$. En $G_x$ se satura $(A,C)$ ($c_x(A,C) = 0$) y quedan $c_x(s,A) = 4$ y $c_x(C,t) = 5$.
+
+  \item \textbf{Iteración 3:} Permanece disponible otro camino residual de $3$ arcos que transita por $B$ y $C$:
+  \[
+    P_3 = (s \to B \to C \to t).
+  \]
+  Sus capacidades residuales son $c_x(s,B) = 2$, $c_x(B,C) = 3$ y $c_x(C,t) = 5$, resultando un cuello de botella de
+  \[
+    \Delta_3 = \min\{2, 3, 5\} = 2.
+  \]
+  Tras aumentar en $2$ unidades, el flujo acumulado alcanza $|x| = 6 + 2 = 8\text{ pq/h}$. El flujo en $(s,B)$ pasa a $3 + 2 = 5$ (saturado, $c_x(s,B) = 0$), en $(B,C)$ pasa a $2$ ($c_x(B,C) = 1$) y en $(C,t)$ sube a $3 + 2 = 5$ ($c_x(C,t) = 3$).
+
+  \item \textbf{Iteración 4:} Al agotarse los caminos de $3$ arcos, BFS avanza a caminos de longitud $4$. Desde $s$ solo tiene capacidad residual positiva la salida hacia $A$ ($c_x(s,A) = 4$). Como $(A,C)$ está saturado, la búsqueda avanza por $(A,B)$ ($c_x(A,B) = 2$), continúa por $(B,C)$ ($c_x(B,C) = 1$) y alcanza $t$ por $(C,t)$ ($c_x(C,t) = 3$):
+  \[
+    P_4 = (s \to A \to B \to C \to t), \qquad \Delta_4 = \min\{4, 2, 1, 3\} = 1.
+  \]
+  El flujo acumulado llega finalmente a $|x| = 8 + 1 = 9\text{ pq/h}$. El flujo en $(s,A)$ queda en $3 + 1 = 4$, en $(A,B)$ en $1$, en $(B,C)$ en $2 + 1 = 3$ (saturado, $c_x(B,C) = 0$) y en $(C,t)$ en $5 + 1 = 6$.
+
+  \item \textbf{Terminación:} En una quinta búsqueda sobre $G_x$ desde $s$, solo es posible avanzar a $A$ mediante $c_x(s,A) = 3 > 0$ y desde $A$ hacia $B$ mediante $c_x(A,B) = 1 > 0$. Sin embargo, todos los enlaces que salen del subconjunto $\{s, A, B\}$ hacia $\{C, t\}$ tienen capacidad residual nula ($c_x(A,C) = c_x(B,C) = c_x(B,t) = 0$), y las aristas residuales inversas activas ($B \to s$, $A \to s$, $B \to A$) permanecen dentro de $\{s, A, B\}$. Por tanto, no existe ningún camino aumentante hacia $t$ y el algoritmo finaliza con $|x| = 9\text{ pq/h}$.
+\end{enumerate}
+
+\subsubsection{Comprobación manual de cotas de capacidad, conservación y corte mínimo}
+
+Sumando las contribuciones de las cuatro iteraciones se obtiene el vector de flujo final $x^*$ en las $7$ rutas, comprobando de forma directa cada cota $0 \le x^*(u,v) \le c(u,v)$:
+\[
+  \begin{aligned}
+    0 \le x^*(s,A) &= 4 \le 7, &
+    0 \le x^*(s,B) &= 5 \le 5, &
+    0 \le x^*(A,B) &= 1 \le 2, &
+    0 \le x^*(A,C) &= 3 \le 3, \\
+    0 \le x^*(B,C) &= 3 \le 3, &
+    0 \le x^*(B,t) &= 3 \le 3, &
+    0 \le x^*(C,t) &= 6 \le 8.
+  \end{aligned}
+\]
+Asimismo, la conservación de flujo se verifica exactamente en los tres vértices intermedios $V \setminus \{s, t\} = \{A, B, C\}$:
+\begin{itemize}
+  \item En $A$: $\sum x_{\text{ent}}(A) = x^*(s,A) = 4$, y $\sum x_{\text{sal}}(A) = x^*(A,C) + x^*(A,B) = 3 + 1 = 4$.
+  \item En $B$: $\sum x_{\text{ent}}(B) = x^*(s,B) + x^*(A,B) = 5 + 1 = 6$, y $\sum x_{\text{sal}}(B) = x^*(B,C) + x^*(B,t) = 3 + 3 = 6$.
+  \item En $C$: $\sum x_{\text{ent}}(C) = x^*(A,C) + x^*(B,C) = 3 + 3 = 6$, y $\sum x_{\text{sal}}(C) = x^*(C,t) = 6$.
+\end{itemize}
+En los extremos, el flujo neto saliente del origen es $x^*(s,A) + x^*(s,B) = 4 + 5 = 9\text{ pq/h}$, igual al flujo neto entrante al destino $x^*(B,t) + x^*(C,t) = 3 + 6 = 9\text{ pq/h}$.
+
+Por otra parte, los vértices alcanzables desde $s$ en el grafo residual final definen la partición $S^* = \{s, A, B\}$ y $T^* = \{C, t\}$ ($S^* \cap T^* = \emptyset$, $S^* \cup T^* = V$, $s \in S^*$, $t \in T^*$). Los arcos dirigidos que cruzan de $S^*$ hacia $T^*$ son $(A,C)$, $(B,C)$ y $(B,t)$ (sin arcos inversos en sentido $T^* \to S^*$), cuya capacidad de corte resulta:
+\[
+  c(S^*, T^*) = c(A,C) + c(B,C) + c(B,t) = 3 + 3 + 3 = 9\text{ pq/h}.
+\]
+De acuerdo con el teorema flujo máximo--corte mínimo~\citep{ford1956, clrs2022}, para todo flujo factible $x$ y todo corte $(S,T)$ se cumple la desigualdad débil $|x| \le c(S,T)$. Al haber encontrado explícitamente un flujo factible $x^*$ con $|x^*| = 9\text{ pq/h}$ y un corte $(S^*, T^*)$ con $c(S^*, T^*) = 9\text{ pq/h}$, la igualdad $|x^*| = c(S^*, T^*) = 9$ certifica de manera rigurosa que $x^*$ es el flujo máximo de la red y que $(S^*, T^*)$ es un corte mínimo óptimo. La Figura~\ref{fig:p2-tikz-manual} sintetiza gráficamente esta solución.
+
+\begin{figure}[htbp]
+  \centering
+  \definecolor{p2LadoSFondo}{HTML}{EFF6FF}
+  \definecolor{p2LadoSBorde}{HTML}{2563EB}
+  \definecolor{p2LadoTFondo}{HTML}{FFF7ED}
+  \definecolor{p2LadoTBorde}{HTML}{EA580C}
+  \definecolor{p2CorteRojo}{HTML}{DC2626}
+  \definecolor{p2FlujoAzul}{HTML}{1D4ED8}
+  \definecolor{p2OrigenVerde}{HTML}{059669}
+  \definecolor{p2DestinoAzul}{HTML}{1E3A8A}
+  \begin{tikzpicture}[
+    scale=1.0,
+    nodoS/.style={
+      circle, draw=p2LadoSBorde, fill=p2LadoSFondo, very thick,
+      minimum size=9mm, font=\bfseries\sffamily, text=black
+    },
+    nodoT/.style={
+      circle, draw=p2LadoTBorde, fill=p2LadoTFondo, very thick,
+      minimum size=9mm, font=\bfseries\sffamily, text=black
+    },
+    origen/.style={
+      circle, draw=p2OrigenVerde, fill=p2LadoSFondo, double, very thick,
+      minimum size=9.5mm, font=\bfseries\sffamily, text=black
+    },
+    destino/.style={
+      circle, draw=p2DestinoAzul, fill=p2LadoTFondo, double, very thick,
+      minimum size=9.5mm, font=\bfseries\sffamily, text=black
+    },
+    flujo/.style={
+      -{Stealth[length=2.6mm, width=1.9mm]}, draw=p2FlujoAzul, semithick
+    },
+    corte/.style={
+      -{Stealth[length=2.9mm, width=2.1mm]}, draw=p2CorteRojo, very thick
+    },
+    etiqueta/.style={
+      fill=white, inner sep=1.5pt, rounded corners=1.5pt,
+      font=\footnotesize\sffamily, text=p2FlujoAzul
+    },
+    etiquetaCorte/.style={
+      fill=white, draw=p2CorteRojo!45, inner sep=1.6pt, rounded corners=1.5pt,
+      font=\footnotesize\bfseries\sffamily, text=p2CorteRojo
+    }
+  ]
+    % Nodos con coordenadas equivalentes a preset4-manual
+    \node[origen, label=below:{\scriptsize\sffamily Origen ($S$)}] (s) at (0, 0) {s};
+    \node[nodoS, label=above:{\scriptsize\sffamily Centro A ($S$)}] (A) at (3.1, 2.0) {A};
+    \node[nodoS, label=below:{\scriptsize\sffamily Centro B ($S$)}] (B) at (3.1, -2.0) {B};
+    \node[nodoT, label=above:{\scriptsize\sffamily Centro C ($T$)}] (C) at (6.9, 2.0) {C};
+    \node[destino, label=below:{\scriptsize\sffamily Destino ($T$)}] (t) at (10.0, 0) {t};
+
+    % Arcos con flujo fuera del corte
+    \draw[flujo] (s) -- node[midway, above left, etiqueta] {$4/7$} (A);
+    \draw[flujo] (s) -- node[midway, below left, etiqueta] {$5/5$} (B);
+    \draw[flujo] (A) -- node[midway, left=3pt, etiqueta] {$1/2$} (B);
+    \draw[flujo] (C) -- node[midway, above right, etiqueta] {$6/8$} (t);
+
+    % Arcos del corte mínimo (S -> T) resaltados en rojo
+    \draw[corte] (A) -- node[pos=0.33, above=3pt, etiquetaCorte] {$3/3$} (C);
+    \draw[corte] (B) -- node[pos=0.32, above left=2pt, etiquetaCorte] {$3/3$} (C);
+    \draw[corte] (B) -- node[pos=0.64, below right=2pt, etiquetaCorte] {$3/3$} (t);
+
+    % Línea punteada del corte mínimo (S, T)
+    \draw[dashed, very thick, p2CorteRojo]
+      (5.0, 3.35) .. controls (4.9, 1.4) and (5.05, -0.4) .. (5.45, -2.65);
+
+    % Etiquetas de partición
+    \node[anchor=east, font=\small\bfseries\sffamily, text=p2LadoSBorde] at (4.75, 3.15) {$S = \{s, A, B\}$};
+    \node[anchor=west, font=\small\bfseries\sffamily, text=p2LadoTBorde] at (5.25, 3.15) {$T = \{C, t\}$};
+
+    % Leyenda compacta inferior
+    \node[draw=gray!40, fill=gray!5, rounded corners=2pt, inner sep=4pt, font=\scriptsize\sffamily]
+      at (5.0, -3.35) {%
+        \textcolor{p2FlujoAzul}{\textbf{---}} Arco con flujo $x/c$ \quad
+        \textcolor{p2CorteRojo}{\textbf{---}} Arco del corte mínimo $S \to T$ (saturado) \quad
+        \textcolor{p2CorteRojo}{\textbf{- - -}} Corte $(S,T)$: $c(S,T) = 3 + 3 + 3 = 9 = |x|$
+      };
+  \end{tikzpicture}
+  \caption{Diagrama vectorial TikZ de la solución manual del caso independiente de $5$ vértices y $7$ rutas, mostrando las razones flujo/capacidad $x/c$, la partición $(S,T)$ y los $3$ arcos saturados del corte mínimo.}
+  \label{fig:p2-tikz-manual}
+\end{figure}
+
+\subsection{Contraste con el simulador y verificación matemática de las configuraciones}
+\label{subsec:contraste-y-auditoria}
+
+La función independiente \texttt{verificarResultadoFlujo} comprueba cada ejecución mediante cinco criterios formales: cotas de capacidad (\texttt{cumpleCapacidades}), conservación en vértices intermedios (\texttt{cumpleConservacion}), consistencia del flujo neto en $s$ y $t$ (\texttt{coincideValorOrigen}), validez de la partición (\texttt{particionValida}) y teorema flujo máximo--corte mínimo (\texttt{coincideFlujoYCorte}). Las tablas exportadas desde el simulador se incluyen en \texttt{generado/tablas\_verificacion.tex}.
+
+\input{generado/tablas_verificacion.tex}
+
+La Tabla~\ref{tab:p2-verificacion-global} resume la comprobación global de los cinco escenarios predefinidos, confirmando que tanto Edmonds-Karp (BFS) como Ford-Fulkerson (DFS) aprueban el $100\,\%$ de las validaciones matemáticas. De manera específica, la Tabla~\ref{tab:p2-conservacion-config1} detalla el balance exacto de conservación ($\sum x_{\text{ent}} = \sum x_{\text{sal}}$) en los $8$ vértices intermedios $C_1, \dots, C_8$ para las tres configuraciones comparadas:
+\begin{itemize}
+  \item \textbf{Configuración 1 (Inicial):} todos los centros intermedios mantienen balance exacto ($C_1: 11=11$, $C_2: 5=5$, $C_3: 5=5$, $C_4: 7=7$, $C_5: 4=4$, $C_6: 8=8$, $C_7: 4=4$, $C_8: 4=4$), cada ruta respeta $0 \le x(u,v) \le c(u,v)$ según la Tabla~\ref{tab:p2-flujos-config1}, y $|x| = c(S,T) = 16\text{ pq/h}$.
+  \item \textbf{Configuración 2 (Disrupción):} la ruta desactivada $r_{10}$ conserva flujo nulo ($x = 0$), las $16$ rutas activas cumplen sus cotas de capacidad, el centro desconectado $C_7$ presenta flujo $0 = 0$ y los restantes centros conservan el flujo ($C_1: 8=8$, $C_2: 4=4$, $C_3: 5=5$, $C_4: 3=3$, $C_5: 4=4$, $C_6: 8=8$, $C_8: 4=4$), con $|x| = c(S,T) = 12\text{ pq/h}$.
+  \item \textbf{Configuración 3 (Expansión):} las $18$ rutas activas cumplen sus capacidades (incluidas $r_{10}$ ampliada a $9$, $r_{11}$ ampliada a $8$ y la nueva ruta $r_{18}$ con $3/4$), los ocho centros intermedios satisfacen la conservación ($C_1: 11=11$, $C_2: 10=10$, $C_3: 8=8$, $C_4: 7=7$, $C_5: 6=6$, $C_6: 8=8$, $C_7: 7=7$, $C_8: 6=6$) y se cumple $|x| = c(S,T) = 21\text{ pq/h}$.
+\end{itemize}
+
+Por su parte, la Tabla~\ref{tab:p2-contraste-manual} presenta la traza generada por \texttt{resolverEdmondsKarp} sobre \texttt{preset4-manual}. Al comparar línea por línea contra el desarrollo manual de la Subsección~\ref{subsec:caso-manual}, se comprueba una \textbf{coincidencia exacta 1:1 sin diferencias}: exactamente las mismas $4$ iteraciones en idéntico orden ($s \to B \to t$ [$\Delta=3$], $s \to A \to C \to t$ [$\Delta=3$], $s \to B \to C \to t$ [$\Delta=2$] y $s \to A \to B \to C \to t$ [$\Delta=1$]), los mismos flujos en las $7$ rutas ($4/7$, $5/5$, $1/2$, $3/3$, $3/3$, $3/3$, $6/8$), el mismo valor máximo $|x| = 9\text{ pq/h}$ y la misma partición mínima $S = \{s,A,B\}$, $T = \{C,t\}$ con $c(S,T) = 9$. Como observación adicional, al ejecutar la variante Ford-Fulkerson (DFS) sobre este mismo grafo (Tabla~\ref{tab:p2-comparacion-bfs-dfs}), también se obtiene $|x| = 9\text{ pq/h}$ en $4$ iteraciones, aunque el orden interno entre los aumentos segundo y tercero se invierte según la exploración de la pila DFS, sin alterar el flujo final ni la optimalidad demostrada. Finalmente, la Figura~\ref{fig:p2-manual} muestra este caso en el simulador junto con el panel de verificación matemática.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\linewidth]{figuras/p2_manual.png}
+  \caption{Caso de verificación manual en el simulador web, con flujo máximo $|x| = c(S,T) = 9$\,pq/h y los cinco criterios de verificación aprobados.}
+  \label{fig:p2-manual}
+\end{figure}

@@ -1,0 +1,112 @@
+\section{Fundamentos algorítmicos y comparación teórica}\label{sec:algoritmos}
+
+Sobre el subgrafo activo $G_{\text{activo}} = (V, E_{\text{activo}})$ del laberinto (escrito simplemente como $G$ cuando no hay ambigüedad), se deben resolver tres problemas relacionados: encontrar la distancia mínima en arcos desde $s$ hasta $t$, maximizar el número de rutas dirigidas sin pasillos repetidos y determinar el corte mínimo de pasillos que separa ambos extremos. A continuación se comparan los algoritmos considerados para los dos primeros problemas y se fundamenta el tercero mediante el Teorema de Menger.
+
+\subsection{Camino más corto en arcos: BFS frente a DFS}
+
+Dado un grafo dirigido $G = (V, E_{\text{activo}})$ sin pesos heterogéneos, la \textbf{distancia mínima en arcos} desde la entrada $s$ hasta la salida $t$ se define como la menor cantidad de pasillos de un camino dirigido válido:
+\begin{equation}
+  d_G(s, t) = \min\Big\{k \in \mathbb{N}_0 : (s = v_0, v_1, \dots, v_k = t)\text{ es camino dirigido en } G\Big\}.
+\end{equation}
+Si ningún camino dirigido une $s$ con $t$, la distancia no está definida y el algoritmo debe informar la \textbf{inexistencia de camino} sin recurrir a valores numéricos ficticios (como $-1$ o $\infty$). Para resolver este problema se compararon dos recorridos clásicos de complejidad lineal $O(|V| + |E|)$ sobre listas de adyacencia \citep{clrs2022,kleinberg2006}:
+
+\begin{itemize}[leftmargin=1.5em, itemsep=0.3em]
+  \item \textbf{Búsqueda en anchura (BFS):} parte de $s$ usando una cola FIFO y explora los vértices por capas ordenadas según la distancia al origen. Al descubrir por primera vez un espacio $v$ a distancia $d$, guarda en un mapa \texttt{predecesor} tanto el espacio previo como el identificador del pasillo utilizado. Por inducción sobre las capas, la primera vez que BFS alcanza $t$ queda garantizado que el camino hallado tiene longitud exacta $d_G(s, t)$ en tiempo $O(|V| + |E|)$ \citep{clrs2022}.
+  \item \textbf{Búsqueda en profundidad (DFS):} utiliza una pila LIFO para avanzar por una rama hasta llegar a $t$ o quedarse sin salidas antes de retroceder. Aunque mantiene complejidad $O(|V| + |E|)$, DFS no respeta el orden por distancia y depende del orden en que aparecen los pasillos en las listas de adyacencia, por lo que \textbf{no garantiza hallar un camino mínimo}.
+\end{itemize}
+
+La Tabla~\ref{tab:p1-contraste-voraz-unitario}, incluida en los resultados experimentales, muestra esta diferencia de manera directa sobre los escenarios del proyecto:
+\begin{itemize}[leftmargin=1.5em, itemsep=0.2em]
+  \item En la \textbf{Configuración 1} (\texttt{preset1-inicial}), BFS descubre el trayecto óptimo de $3$ arcos $s \to P_1 \to P_6 \to t$ (\texttt{a1, a10, a9}), mientras que DFS desciende primero por el corredor superior y entrega $s \to P_1 \to P_4 \to P_7 \to t$ (\texttt{a1, a4, a5, a6}) con longitud subóptima de $4$ arcos.
+  \item En la \textbf{Configuración 4} (\texttt{preset4-manual}), BFS encuentra $s \to P_2 \to t$ (\texttt{a2, a6}) con $d_G(s,t) = 2$, mientras que DFS recorre $s \to P_1 \to P_2 \to P_3 \to t$ (\texttt{a1, a3, a5, a7}) de longitud $4$.
+\end{itemize}
+Por esta razón, se elige \textbf{BFS} para calcular el camino mínimo y se conserva \textbf{DFS} como referencia de contraste.
+
+\subsection{Caminos arista-disjuntos: enfoque voraz frente a flujo máximo unitario}
+
+Dos o más caminos dirigidos de $s$ a $t$ son \textbf{arista-disjuntos} si no comparten ningún pasillo en común (es decir, $E(P_i) \cap E(P_j) = \emptyset$ para $i \neq j$), aunque pueden coincidir en espacios o intersecciones intermedias cuando la topología lo requiera. Se busca determinar la cardinalidad máxima $k^*$ de una familia de caminos dirigidos arista-disjuntos entre $s$ y $t$.
+
+\paragraph{Limitación del enfoque voraz (contraejemplo anti-greedy).}
+Una heurística intuitiva consiste en ejecutar BFS mínimo de manera repetida, guardando el camino hallado y eliminando sus pasillos del grafo antes de la siguiente iteración. Aunque cada iteración es rápida, este procedimiento \textbf{falla en encontrar $k^*$ óptimo} porque compromete arcos críticos de forma irreversible, sin contar con un mecanismo para deshacer o redirigir selecciones previas.
+
+La Configuración 1 (\texttt{preset1-inicial}) constituye un contraejemplo explícito: en la primera iteración, el algoritmo voraz elige el camino más corto $s \to P_1 \to P_6 \to t$ usando $\texttt{a1}, \texttt{a10}$ y $\texttt{a9}$. Al suprimir $\texttt{a1} = (s, P_1)$ y $\texttt{a9} = (P_6, t)$, quedan desconectadas tanto la rama superior ($P_4 \to P_7 \to t$ ya no recibe acceso desde $s$) como todas las rutas convergentes hacia $P_6$ (que pierden su única salida hacia $t$). Así, la búsqueda voraz se detiene prematuramente con solo \textbf{1 ruta}, cuando el óptimo real es $k^* = 2$. El mismo defecto ocurre en la Configuración 3 (\texttt{preset3-expansion}), donde el enfoque voraz obtiene $2$ rutas frente al óptimo $k^* = 3$ (véase la Tabla~\ref{tab:p1-contraste-voraz-unitario}).
+
+\paragraph{Reducción a flujo máximo unitario con Edmonds--Karp.}
+Para resolver el problema de manera exacta, se reduce a un problema de \textbf{flujo máximo en redes capacitadas} asignando capacidad unitaria $c(e) = 1$ a todo pasillo activo $e \in E_{\text{activo}}$ \citep{ahuja1993,kleinberg2006,clrs2022}. Por el \textbf{Teorema de Integralidad} del flujo en redes con capacidades enteras, existe un flujo máximo $f^*: E_{\text{activo}} \to \{0, 1\}$ que toma valores estrictamente binarios y cuyo valor neto saliente de $s$,
+\begin{equation}
+  |f^*| = \sum_{(s, v) \in E_{\text{activo}}} f^*(s, v) - \sum_{(u, s) \in E_{\text{activo}}} f^*(u, s),
+\end{equation}
+coincide exactamente con la cantidad máxima $k^*$ de caminos dirigidos arista-disjuntos de $s$ a $t$.
+
+Al aplicar el algoritmo de \textbf{Edmonds--Karp} \citep{edmonds1972} sobre la red residual unitaria $G_f$, cada camino aumentante encontrado por BFS aporta $\Delta = 1$ unidad de flujo y habilita \textbf{arcos residuales inversos} $(v, u)$ con capacidad residual $1$ cada vez que se envía flujo por un pasillo $(u, v)$. El rol del arco inverso resulta decisivo en la Configuración 1:
+\begin{enumerate}[leftmargin=1.6em, itemsep=0.2em]
+  \item En la primera iteración BFS, Edmonds--Karp envía $1$ unidad por $s \to P_1 \to P_6 \to t$, saturando $\texttt{a1}, \texttt{a10}$ y $\texttt{a9}$ y creando el arco residual inverso $(P_6, P_1)$ con capacidad residual $1$.
+  \item En la segunda iteración BFS sobre $G_f$, la búsqueda avanza desde $s$ por $P_2 \to P_5 \to P_6$, cruza el \textbf{arco residual inverso $P_6 \to P_1$} y continúa por $P_4 \to P_7 \to t$. Al aplicar este aumento unitario, el flujo sobre el pasillo diagonal $\texttt{a10} = (P_1, P_6)$ queda cancelado ($f(\texttt{a10}) = 0$) y el flujo total alcanza $|f^*| = k^* = 2$.
+\end{enumerate}
+
+En cuanto al costo computacional, aunque el algoritmo general de Edmonds--Karp presenta cota fuertemente polinomial $O(|V||E|^2)$, en redes con capacidades unitarias sin arcos paralelos cada iteración incrementa el flujo en $1$ unidad y el valor máximo está acotado por $|f^*| \le d^+(s) < |V|$. Dado que cada búsqueda BFS sobre la red residual toma $O(|V| + |E|)$ (o $O(|E|)$ en la componente alcanzable), el algoritmo completo queda acotado por:
+\begin{equation}
+  O(|f^*| \cdot |E|) \subseteq O(|V| \cdot |E|),
+\end{equation}
+siendo polinomial y plenamente eficiente \citep{ahuja1993,kleinberg2006}.
+
+\paragraph{Descomposición del flujo en caminos simples.}
+Una vez obtenido $f^*$, el subconjunto de pasillos activos saturados ($c_f(u, v) = 0$) define un flujo unitario de valor $k^*$ entre $s$ y $t$. Para reconstruir las $k^*$ rutas individuales, se extraen sucesivamente caminos simples dirigidos mediante BFS sobre los pasillos con flujo $1$, manteniendo un conjunto local \texttt{visitados} por ruta para descartar eventuales ciclos internos y un registro compartido de pasillos ya asignados para impedir que dos rutas utilicen el mismo arco, aunque puedan compartir vértices intermedios \citep{ahuja1993,clrs2022}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Síntesis comparativa de las estrategias algorítmicas evaluadas para Proyecto 1.}
+  \label{tab:p1-comparacion-algoritmos}
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{l l l l}
+    \toprule
+    Problema & Enfoque comparado & Complejidad & Garantía de optimalidad \\
+    \midrule
+    \parbox[t]{2.7cm}{\raggedright Camino mínimo $d_G(s,t)$} &
+    \parbox[t]{4.3cm}{\raggedright DFS iterativo (pila)} &
+    $O(|V| + |E|)$ &
+    \parbox[t]{4.6cm}{\raggedright No (sensible al orden de vecinos)} \\
+    \addlinespace[0.25em]
+    \parbox[t]{2.7cm}{\raggedright Camino mínimo $d_G(s,t)$} &
+    \parbox[t]{4.3cm}{\raggedright \textbf{BFS por capas (elegido)}} &
+    $O(|V| + |E|)$ &
+    \parbox[t]{4.6cm}{\raggedright \textbf{Sí} (mínimo en número de arcos)} \\
+    \midrule
+    \parbox[t]{2.7cm}{\raggedright Rutas disjuntas $k^*$} &
+    \parbox[t]{4.3cm}{\raggedright Voraz (BFS + borrado)} &
+    $O(k_{\text{voraz}} |E|)$ &
+    \parbox[t]{4.6cm}{\raggedright No (atrapado en \texttt{a10} en Config.\ 1 y 3)} \\
+    \addlinespace[0.25em]
+    \parbox[t]{2.7cm}{\raggedright Rutas disjuntas $k^*$} &
+    \parbox[t]{4.3cm}{\raggedright \textbf{Edmonds--Karp unitario (elegido)}} &
+    $O(|f^*||E|) \subseteq O(|V||E|)$ &
+    \parbox[t]{4.6cm}{\raggedright \textbf{Sí} (redirección por arcos inversos)} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Corte mínimo de pasillos y Teorema de Menger}
+
+Sea $C \subseteq E_{\text{activo}}$ un subconjunto de pasillos activos y denótese por
+\begin{equation}
+  G - C = (V, E_{\text{activo}} \setminus C)
+\end{equation}
+el grafo resultante de suprimir (o bloquear) los pasillos pertenecientes a $C$. El problema del \textbf{corte mínimo de pasillos} consiste en hallar la menor cantidad de pasillos cuya eliminación desconecta completamente la salida $t$ desde la entrada $s$:
+\begin{equation}
+  \min\Big\{|C| : C \subseteq E_{\text{activo}},\ \text{no existe camino dirigido de } s \text{ a } t \text{ en } G - C\Big\}.
+\end{equation}
+
+El nexo teórico que certifica simultáneamente la maximalidad de las rutas alternativas y la minimalidad del corte encontrado es la versión dirigida por aristas del clásico teorema de conectividad demostrado originalmente por \citet{menger1927} \citep{bondy2008}:
+
+\begin{quote}
+  \textbf{Teorema de Menger (versión dirigida por aristas)} \citep{menger1927,bondy2008}: En todo grafo dirigido finito $G$ con dos vértices distintos $s$ y $t$, la cantidad máxima $k^*$ de caminos dirigidos arista-disjuntos desde $s$ hasta $t$ es igual a la cardinalidad mínima $|C|$ de un corte de arcos que separa $s$ de $t$.
+\end{quote}
+
+Esta propiedad es además equivalente al \textbf{Teorema Flujo Máximo--Corte Mínimo} \citep{ford1956,kleinberg2006,clrs2022,ahuja1993} aplicado a la red con capacidades unitarias $c(e) = 1$. En efecto, para toda partición $(S, T)$ de $V$ con $s \in S$, $t \in T$, $S \cup T = V$ y $S \cap T = \emptyset$, la capacidad del corte $c(S, T)$ coincide exactamente con el número de pasillos activos dirigidos desde $S$ hacia $T$. Al finalizar Edmonds--Karp sin caminos aumentantes en el grafo residual $G_{f^*}$:
+\begin{enumerate}[leftmargin=1.6em, itemsep=0.2em]
+  \item Se construye $S$ como el conjunto de espacios alcanzables desde $s$ en $G_{f^*}$ siguiendo exclusivamente aristas con capacidad residual positiva, y se define $T = V \setminus S$ (con $t \in T$ por terminación).
+  \item El corte mínimo de pasillos queda dado por $C = \{(u, v) \in E_{\text{activo}} : u \in S,\; v \in T\}$. Todo pasillo en $C$ está saturado ($f^*(u,v) = 1$), mientras que eventuales pasillos activos orientados de $T$ hacia $S$ poseen flujo nulo y no integran $C$.
+  \item En el \textbf{caso borde de desconexión total} ($|f^*| = 0$), ya no existe ningún camino dirigido de $s$ a $t$ en $G_{\text{activo}}$, por lo que no hace falta bloquear pasillo alguno: $k^* = 0$ y $C = \emptyset$ ($|C| = 0$), verificándose trivialmente $k^* = |C| = 0$.
+\end{enumerate}
+Por dualidad, la igualdad $k^* = |f^*| = |C|$ junto con la verificación de que no queda ningún camino en $G - C$ respalda la optimalidad de cada solución obtenida.

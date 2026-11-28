@@ -1,0 +1,55 @@
+% Tablas de resultados exportadas desde el simulador.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Auditoría matemática independiente de los cinco escenarios predefinidos con los seis criterios de \texttt{verificarAnalisisLaberinto}: \texttt{caminoMinimoValido}, \texttt{caminosRespetanSentidoYActivos}, \texttt{sinPasillosCompartidos}, igualdad de Menger ($k^* = |C|$), desconexión BFS en $G - C$ y consistencia.}
+  \label{tab:p1-verificacion-global}
+  \footnotesize
+  \setlength{\tabcolsep}{3.5pt}
+  \begin{tabular}{l c c c c c c c}
+    \toprule
+    Escenario & Camino mín. & Sentido/act. & Sin comp. & $k^* = |C|$ & BFS en $G-C$ & Consist. & Global \\
+    \midrule
+    \parbox[t]{3.3cm}{\raggedright Ejemplo Figura 1} & Cumple & Cumple & Cumple & 2 = 2 & Cumple & Cumple & Aprobado \\
+    \parbox[t]{3.3cm}{\raggedright Configuración 1: Laberinto inicial} & Cumple & Cumple & Cumple & 2 = 2 & Cumple & Cumple & Aprobado \\
+    \parbox[t]{3.3cm}{\raggedright Configuración 2: Bloqueo crítico} & Cumple & Cumple & Cumple & 1 = 1 & Cumple & Cumple & Aprobado \\
+    \parbox[t]{3.3cm}{\raggedright Configuración 3: Expansión de resiliencia} & Cumple & Cumple & Cumple & 3 = 3 & Cumple & Cumple & Aprobado \\
+    \parbox[t]{3.3cm}{\raggedright Configuración 4: Verificación manual} & Cumple & Cumple & Cumple & 2 = 2 & Cumple & Cumple & Aprobado \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Contraste 1:1 del caso independiente de verificación manual (\texttt{preset4-manual}, 5 espacios y 7 pasillos): camino mínimo BFS, rutas arista-disjuntas, corte mínimo $C$ y verificación BFS en $G - C$.}
+  \label{tab:p1-contraste-manual}
+  \small
+  \begin{tabular}{l l l r}
+    \toprule
+    Componente & Espacios ($u \to v$) & Pasillos & Medida \\
+    \midrule
+    Camino mínimo (BFS) & s $\to$ P2 $\to$ t & a2, a6 & $d_G = 2$ \\
+    \midrule
+    Ruta arista-disjunta 1 & s $\to$ P2 $\to$ t & a2, a6 & Long.\ $= 2$ \\
+    Ruta arista-disjunta 2 & s $\to$ P1 $\to$ P3 $\to$ t & a1, a4, a7 & Long.\ $= 3$ \\
+    \midrule
+    Corte mínimo $C$ & (s $\to$ P1), (s $\to$ P2) & a1, a2 & $|C| = 2$ \\
+    \bottomrule
+  \end{tabular}
+  \par\vspace{0.75em}
+  \begin{tabular}{l l c c c c}
+    \toprule
+    ID & Pasillo ($u \to v$) & Estado & En camino mín. & En ruta disjunta & En corte $C$ \\
+    \midrule
+    a1 & s $\to$ P1 & Activo & No & Ruta 2 & Sí ($S \to T$) \\
+    a2 & s $\to$ P2 & Activo & Sí & Ruta 1 & Sí ($S \to T$) \\
+    a3 & P1 $\to$ P2 & Activo & No & --- & No \\
+    a4 & P1 $\to$ P3 & Activo & No & Ruta 2 & No \\
+    a5 & P2 $\to$ P3 & Activo & No & --- & No \\
+    a6 & P2 $\to$ t & Activo & Sí & Ruta 1 & No \\
+    a7 & P3 $\to$ t & Activo & No & Ruta 2 & No \\
+    \midrule
+    \multicolumn{6}{l}{\parbox[t]{12.6cm}{\raggedright\footnotesize \textbf{Resumen verificado en $G - C$ (coincidencia 1:1 con cálculo manual):} $d_G(s,t) = 2$; $k^* = |C| = 2$; $S = \{\text{s}\}$; $T = \{\text{P1}, \text{P2}, \text{P3}, \text{t}\}$; $C = \{(\text{s},\text{P1}), (\text{s},\text{P2})\}$; desconexión BFS en $G - C$: sin camino dirigido de $s$ a $t$ (Cumple); auditoría global: Aprobado.}} \\
+    \bottomrule
+  \end{tabular}
+\end{table}

@@ -1,0 +1,66 @@
+% Tablas de resultados exportadas desde el simulador.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Comparación de métricas de flujo máximo y corte mínimo entre las configuraciones de estudio mediante Edmonds-Karp (flujos y capacidades en pq/h).}
+  \label{tab:p2-comparacion-configuraciones}
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{l c c r c r c l}
+    \toprule
+    Configuración & $|V|$ & Act./Inact. & $|x|$ & Var.\ vs.\ inicial & $c(S,T)$ & Iter.\ BFS & Arcos del corte ($S \to T$) \\
+    \midrule
+    \parbox[t]{2.7cm}{\raggedright Configuración 1: Red inicial} & 10 & 17 / 0 & 16 & Base & 16 & 5 & \parbox[t]{3.9cm}{\raggedright (C3 $\to$ C6)[5], (C4 $\to$ C6)[3], (C4 $\to$ C7)[4], (C5 $\to$ C8)[4]} \\
+    \parbox[t]{2.7cm}{\raggedright Configuración 2: Disrupción} & 10 & 16 / 1 & 12 & $-4$ & 12 & 3 & \parbox[t]{3.9cm}{\raggedright (C3 $\to$ C6)[5], (C4 $\to$ C6)[3], (C5 $\to$ C8)[4]} \\
+    \parbox[t]{2.7cm}{\raggedright Configuración 3: Expansión} & 10 & 18 / 0 & 21 & $+5$ & 21 & 5 & \parbox[t]{3.9cm}{\raggedright (s $\to$ C1)[11], (s $\to$ C2)[10]} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Flujo asignado por ruta en la Configuración 1 (red inicial, $|x| = c(S,T) = 16$\,pq/h, $S = \{\text{s}, \text{C1}, \text{C2}, \text{C3}, \text{C4}, \text{C5}\}$, $T = \{\text{C6}, \text{C7}, \text{C8}, \text{t}\}$).}
+  \label{tab:p2-flujos-config1}
+  \small
+  \begin{tabular}{l l r r r l}
+    \toprule
+    ID & Arco ($u \to v$) & Cap.\ $c$ & Flujo $x$ & Holgura ($c-x$) & Observación \\
+    \midrule
+    r1 & s $\to$ C1 & 11 & 11 & 0 & Saturada \\
+    r2 & s $\to$ C2 & 10 & 5 & 5 & Con holgura \\
+    r3 & C1 $\to$ C3 & 8 & 5 & 3 & Con holgura \\
+    r4 & C1 $\to$ C4 & 6 & 6 & 0 & Saturada \\
+    r5 & C2 $\to$ C4 & 7 & 1 & 6 & Con holgura \\
+    r6 & C2 $\to$ C5 & 7 & 4 & 3 & Con holgura \\
+    r7 & C3 $\to$ C4 & 3 & 0 & 3 & Con holgura \\
+    r8 & C3 $\to$ C6 & 5 & 5 & 0 & Corte $S \to T$ (saturada) \\
+    r9 & C4 $\to$ C6 & 3 & 3 & 0 & Corte $S \to T$ (saturada) \\
+    r10 & C4 $\to$ C7 & 4 & 4 & 0 & Corte $S \to T$ (saturada) \\
+    r11 & C5 $\to$ C8 & 4 & 4 & 0 & Corte $S \to T$ (saturada) \\
+    r12 & C7 $\to$ C5 & 4 & 0 & 4 & Inversa $T \to S$ \\
+    r13 & C6 $\to$ C7 & 2 & 0 & 2 & Con holgura \\
+    r14 & C7 $\to$ C8 & 3 & 0 & 3 & Con holgura \\
+    r15 & C6 $\to$ t & 9 & 8 & 1 & Con holgura \\
+    r16 & C7 $\to$ t & 7 & 4 & 3 & Con holgura \\
+    r17 & C8 $\to$ t & 8 & 4 & 4 & Con holgura \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Comparación empírica entre Edmonds-Karp (BFS) y Ford-Fulkerson (DFS) sobre los cinco escenarios predefinidos (flujos en pq/h).}
+  \label{tab:p2-comparacion-bfs-dfs}
+  \small
+  \begin{tabular}{l r r r r c}
+    \toprule
+    Escenario & $|x|_{\text{BFS}}$ & $|x|_{\text{DFS}}$ & Iter.\ BFS & Iter.\ DFS & Igualdad ($|x|_{\text{BFS}}=|x|_{\text{DFS}}$) \\
+    \midrule
+    Ejemplo Figura 1 & 14 & 14 & 3 & 3 & Sí \\
+    Configuración 1: Red inicial & 16 & 16 & 5 & 5 & Sí \\
+    Configuración 2: Disrupción & 12 & 12 & 3 & 3 & Sí \\
+    Configuración 3: Expansión & 21 & 21 & 5 & 6 & Sí \\
+    Configuración 4: Verificación manual & 9 & 9 & 4 & 4 & Sí \\
+    \bottomrule
+  \end{tabular}
+\end{table}

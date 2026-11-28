@@ -1,0 +1,122 @@
+\section{Investigación, selección e implementación teórica del algoritmo}\label{sec:algoritmos}
+
+\subsection{Formulación del problema de flujo máximo y red residual}
+
+Sobre el grafo dirigido y capacitado $G = (V, E)$ con origen $s$, destino $t$ y función de capacidad $c: E \to \{1, \dots, 12\}$, un \textbf{flujo factible} es una función $x: E \to \mathbb{R}_{\ge 0}$ que satisface simultáneamente dos condiciones fundamentales \citep{clrs2022,kleinberg2006}:
+\begin{enumerate}[leftmargin=1.6em, itemsep=0.3em]
+  \item \textbf{Restricciones de capacidad:} ninguna ruta puede transportar un flujo negativo ni exceder su capacidad máxima nominal (y toda ruta desactivada en el simulador transporta flujo nulo):
+  \begin{equation}
+    0 \le x(u, v) \le c(u, v), \qquad \forall\, (u, v) \in E.
+  \end{equation}
+  \item \textbf{Conservación del flujo:} en todo centro intermedio no se crean ni se destruyen paquetes; la cantidad total entrante debe coincidir exactamente con la cantidad total saliente:
+  \begin{equation}
+    \sum_{(u, v) \in E} x(u, v) = \sum_{(v, w) \in E} x(v, w), \qquad \forall\, v \in V \setminus \{s, t\}.
+  \end{equation}
+\end{enumerate}
+
+El \textbf{valor del flujo} $|x|$ se define como la cantidad neta que abandona el centro de origen $s$:
+\begin{equation}\label{eq:valor-flujo-neto}
+  |x| = \sum_{(s, v) \in E} x(s, v) - \sum_{(u, s) \in E} x(u, s).
+\end{equation}
+Sumando la ecuación de conservación sobre todos los vértices intermedios $v \in V \setminus \{s, t\}$ y cancelando los términos internos, se verifica de inmediato que este flujo neto saliente del origen coincide con el flujo neto entrante en el destino, $\sum_{(u, t) \in E} x(u, t) - \sum_{(t, v) \in E} x(t, v)$. Incluir el término $-\sum_{(u, s) \in E} x(u, s)$ en la Ecuación~\eqref{eq:valor-flujo-neto} es necesario porque el simulador permite reasignar $s$ y $t$ a cualquier par de nodos distintos, de modo que el nuevo origen puede tener rutas entrantes que devuelvan flujo hacia él.
+
+El problema de \textbf{flujo máximo} consiste en encontrar un flujo factible $x^*$ que maximice $|x|$. Para resolverlo de forma iterativa sin quedar atrapado en asignaciones voraces subóptimas, \citet{ford1956} introdujeron el concepto de \textbf{grafo residual} $G_x = (V, E_x)$. Como nuestra topología no admite arcos recíprocos en $E$, la capacidad residual $c_x$ queda determinada de manera unívoca para cada ruta activa $(u, v) \in E$:
+\begin{equation}
+  c_x(u, v) = c(u, v) - x(u, v), \qquad c_x(v, u) = x(u, v).
+\end{equation}
+El arco directo $(u, v)$ en $G_x$ indica cuánta holgura adicional puede enviarse de $u$ a $v$, mientras que el arco inverso $(v, u)$ representa la posibilidad de cancelar o redirigir hasta $x(u, v)$ unidades de flujo previamente asignadas \citep{clrs2022,ahuja1993}. Un \textbf{camino aumentante} $P$ es un camino dirigido simple de $s$ a $t$ en $G_x$ cuyas aristas poseen todas capacidad residual estrictamente positiva. Su \textbf{cuello de botella} está dado por
+\begin{equation}
+  \Delta(P) = \min_{(u, v) \in P} c_x(u, v) > 0,
+\end{equation}
+y al empujar $\Delta(P)$ unidades a lo largo de $P$ (restando $\Delta(P)$ en los arcos directos de $P$ y sumando $\Delta(P)$ en los inversos correspondientes) se obtiene un nuevo flujo factible de valor $|x| + \Delta(P)$.
+
+\subsection{Comparación de alternativas: Ford--Fulkerson (DFS) frente a Edmonds--Karp (BFS)}
+
+Para determinar la estrategia algorítmica más adecuada, se investigaron dos alternativas basadas en el esquema de caminos aumentantes. Cabe subrayar una relación conceptual clave: \textbf{el algoritmo de Edmonds--Karp no constituye un método ajeno al de Ford--Fulkerson, sino una variante o especialización directa del método de Ford--Fulkerson} \citep{edmonds1972,clrs2022}. Mientras que el método general de \citet{ford1956} deja abierta la regla para elegir el siguiente camino aumentante en $G_x$, Edmonds--Karp fija dicha regla utilizando búsqueda en anchura (BFS).
+
+\paragraph{Ford--Fulkerson con búsqueda en profundidad (DFS).}
+Cuando el método de Ford--Fulkerson busca caminos aumentantes mediante DFS (por ejemplo, empleando una pila), explora una rama hasta alcanzar $t$ sin considerar la longitud del trayecto en número de arcos. Con capacidades enteras positivas, cada iteración aumenta $|x|$ en al menos $1$\,\texttt{pq/h} y cada recorrido DFS toma tiempo $O(|V| + |E|)$, por lo que la complejidad en el peor caso resulta
+\begin{equation}
+  O(|E| \cdot |f^*|),
+\end{equation}
+donde $|f^*|$ es el valor numérico del flujo máximo \citep{clrs2022,kleinberg2006}. Esta cota es \textbf{pseudopolinomial}, ya que depende de la magnitud de las capacidades y no únicamente del tamaño del grafo. En redes con arcos puente de baja capacidad conectados entre trayectos de capacidad alta, DFS puede caer en un patrón de alternancia enviando y cancelando flujo repetidamente a través del arco puente, lo que degrada el rendimiento a $\Theta(|f^*|)$ iteraciones (e incluso con capacidades irracionales el método genérico sin regla BFS puede no terminar) \citep{ford1956,ahuja1993}. Asimismo, el orden en que se recorren los vecinos altera los caminos elegidos y tiende a producir trayectos más largos y menos claros para inspección visual.
+
+\paragraph{Edmonds--Karp con búsqueda en anchura (BFS).}
+Propuesto por \citet{edmonds1972}, este algoritmo especializa el método de Ford--Fulkerson eligiendo en cada iteración un camino aumentante con la \textbf{menor cantidad de arcos} en el grafo residual $G_x$, obtenido mediante BFS desde $s$. Esta regla garantiza dos propiedades estructurales fundamentales \citep{clrs2022,ahuja1993}:
+\begin{enumerate}[leftmargin=1.6em, itemsep=0.25em]
+  \item \textbf{Monotonicidad de las distancias:} para todo vértice $v \in V \setminus \{s, t\}$, la distancia mínima en arcos $\delta_x(s, v)$ dentro de $G_x$ nunca disminuye tras realizar un aumento de flujo.
+  \item \textbf{Acotamiento de arcos críticos:} cada arco de la red residual puede actuar como cuello de botella (arco crítico) a lo sumo $|V|/2$ veces, ya que entre dos saturaciones sucesivas de $(u, v)$ su distancia desde $s$ debe aumentar al menos en $2$.
+\end{enumerate}
+En consecuencia, el número total de aumentos queda acotado en $O(|V| \cdot |E|)$, y dado que cada búsqueda BFS cuesta $O(|E|)$ (en grafos conexos desde $s$), la complejidad global es
+\begin{equation}
+  O(|V| \cdot |E|^2),
+\end{equation}
+lo cual es \textbf{fuertemente polinomial} e independiente de los valores numéricos de capacidad \citep{edmonds1972,clrs2022}. La Tabla~\ref{tab:p2-comparacion-teorica} sintetiza las diferencias entre ambas estrategias.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Comparación teórica entre Ford--Fulkerson (DFS) y Edmonds--Karp (BFS).}
+  \label{tab:p2-comparacion-teorica}
+  \small
+  \begin{tabular}{l l l}
+    \toprule
+    Criterio & Ford--Fulkerson (DFS) & Edmonds--Karp (BFS) \\
+    \midrule
+    \parbox[t]{3.2cm}{\raggedright Relación teórica} &
+    \parbox[t]{5.5cm}{\raggedright Método base de caminos aumentantes con exploración libre en profundidad.} &
+    \parbox[t]{5.5cm}{\raggedright Variante de Ford--Fulkerson que restringe la selección al camino más corto en arcos.} \\
+    \addlinespace[0.35em]
+    \parbox[t]{3.2cm}{\raggedright Búsqueda en $G_x$} &
+    \parbox[t]{5.5cm}{\raggedright Búsqueda en profundidad iterativa (pila LIFO).} &
+    \parbox[t]{5.5cm}{\raggedright Búsqueda en anchura por capas desde $s$ (cola FIFO).} \\
+    \addlinespace[0.35em]
+    \parbox[t]{3.2cm}{\raggedright Complejidad temporal} &
+    \parbox[t]{5.5cm}{\raggedright $O(|E|\cdot|f^*|)$ en enteros (pseudopolinomial).} &
+    \parbox[t]{5.5cm}{\raggedright $O(|V|\cdot|E|^2)$ (fuertemente polinomial).} \\
+    \addlinespace[0.35em]
+    \parbox[t]{3.2cm}{\raggedright Riesgo en arcos puente} &
+    \parbox[t]{5.5cm}{\raggedright Puede alternar repetidamente por arcos puente o desvíos de baja capacidad.} &
+    \parbox[t]{5.5cm}{\raggedright Eliminado por la monotonicidad de distancias $\delta_x(s, v)$.} \\
+    \addlinespace[0.35em]
+    \parbox[t]{3.2cm}{\raggedright Trazabilidad visual} &
+    \parbox[t]{5.5cm}{\raggedright Caminos potencialmente largos y sensibles al orden de adyacencia.} &
+    \parbox[t]{5.5cm}{\raggedright Caminos cortos por capas, estables y fáciles de seguir paso a paso.} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Justificación de la selección.}
+Se eligió \textbf{Edmonds--Karp (BFS)} como algoritmo principal del simulador porque garantiza tiempo fuertemente polinomial $O(|V|\cdot|E|^2)$, evita depender del tamaño de las capacidades y entrega una secuencia ordenada de caminos aumentantes cortos, lo que facilita seguir los cuellos de botella en pantalla. De forma complementaria, se implementó \textbf{Ford--Fulkerson (DFS)} bajo la misma interfaz de resolución para contrastar ambos enfoques en la práctica: como muestra la Tabla~\ref{tab:p2-comparacion-bfs-dfs} (en la Sección~\ref{sec:resultados}), ambos alcanzan exactamente el mismo valor de flujo máximo $|x|$ en los cinco escenarios, aunque en la Configuración~3 (Expansión) Edmonds--Karp requiere $5$ iteraciones frente a $6$ de Ford--Fulkerson con DFS.
+
+\subsection{Teorema Flujo Máximo--Corte Mínimo y arcos en sentido inverso}
+
+Dado un grafo dirigido $G=(V, E)$ con origen $s$ y destino $t$, un \textbf{corte $s$-$t$} es una partición $(S, T)$ del conjunto de vértices tal que:
+\begin{equation}
+  V = S \cup T, \qquad S \cap T = \emptyset, \qquad s \in S, \qquad t \in T.
+\end{equation}
+La \textbf{capacidad del corte} $(S, T)$ se define exclusivamente como la suma de las capacidades de los arcos que cruzan la partición desde $S$ hacia $T$:
+\begin{equation}\label{eq:capacidad-corte}
+  c(S, T) = \sum_{\substack{(u, v) \in E \\ u \in S,\; v \in T}} c(u, v).
+\end{equation}
+
+Un punto conceptual fundamental en grafos dirigidos es el papel de los arcos orientados en sentido contrario al corte, es decir, aquellos $(u, v) \in E$ con $u \in T$ y $v \in S$ (arcos $T \to S$). Por conservación de flujo en los nodos de $S \setminus \{s\}$, el flujo neto que atraviesa cualquier corte $(S, T)$ satisface \citep{clrs2022,kleinberg2006}:
+\begin{equation}\label{eq:dualidad-debil}
+  |x| = \sum_{\substack{(u, v) \in E \\ u \in S,\; v \in T}} x(u, v) - \sum_{\substack{(u, v) \in E \\ u \in T,\; v \in S}} x(u, v) \le \sum_{\substack{(u, v) \in E \\ u \in S,\; v \in T}} c(u, v) = c(S, T),
+\end{equation}
+dado que $x(u, v) \le c(u, v)$ en los arcos $S \to T$ y $x(u, v) \ge 0$ en los arcos $T \to S$. Esta desigualdad demuestra la \textit{dualidad débil}: el valor de todo flujo factible está acotado superiormente por la capacidad de cualquier corte $s$-$t$, y los arcos $T \to S$ \textbf{no suman} a $c(S, T)$ porque transportan flujo de regreso hacia $S$, no hacia el destino $t$.
+
+\begin{quote}
+  \textbf{Teorema Flujo Máximo--Corte Mínimo} \citep{ford1956,bondy2008,clrs2022}: Para toda red de flujo $G = (V, E)$ con capacidades no negativas y flujo factible $x$, las siguientes tres afirmaciones son equivalentes:
+  \begin{enumerate}[leftmargin=1.5em, itemsep=0.15em]
+    \item $x$ es un flujo máximo en $G$.
+    \item La red residual $G_x$ no contiene ningún camino aumentante dirigido de $s$ a $t$.
+    \item Existe un corte $s$-$t$ $(S, T)$ cuya capacidad coincide exactamente con el valor del flujo: $|x| = c(S, T)$.
+  \end{enumerate}
+\end{quote}
+
+La equivalencia $(2) \Rightarrow (3)$ proporciona además el procedimiento constructivo implementado en el código: al terminar el algoritmo sin caminos aumentantes en $G_x$, se define $S$ como el conjunto de vértices alcanzables desde $s$ siguiendo aristas con capacidad residual estrictamente positiva ($c_x > 0$), y $T = V \setminus S$. Como $t$ no es alcanzable, $t \in T$ y $(S, T)$ es una partición válida. Además:
+\begin{itemize}[leftmargin=1.5em, itemsep=0.2em]
+  \item Todo arco original $(u, v) \in E$ con $u \in S$ y $v \in T$ está completamente saturado ($x(u, v) = c(u, v)$), pues de lo contrario $c_x(u, v) > 0$ permitiría alcanzar $v$ desde $S$.
+  \item Todo arco original $(u, v) \in E$ en sentido inverso ($u \in T$, $v \in S$) posee necesariamente flujo nulo ($x(u, v) = 0$), pues si transportara flujo positivo existiría el arco residual inverso $(v, u)$ con $c_x(v, u) = x(u, v) > 0$, haciendo a $u$ alcanzable desde $S$.
+\end{itemize}
+Sustituyendo ambos hechos en~\eqref{eq:dualidad-debil} se obtiene $|x| = c(S, T)$, certificando simultáneamente que $x$ es un flujo máximo y que $(S, T)$ es un corte mínimo.

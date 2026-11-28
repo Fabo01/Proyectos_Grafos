@@ -1,0 +1,156 @@
+\section{Modelación matemática de la red}\label{sec:modelacion}
+
+Una empresa de distribución de paquetes opera una red de centros logísticos enlazados por rutas de transporte unidireccionales. Cada ruta funciona en un único sentido y tiene una capacidad máxima de envío medida en paquetes por hora (\texttt{pq/h}). Dado que los envíos pueden atravesar varios centros intermedios antes de llegar a destino, la capacidad efectiva de despacho desde el centro de origen hasta el centro de entrega no queda determinada únicamente por las rutas adyacentes a los extremos, sino por la interacción global de los enlaces intermedios y sus cuellos de botella.
+
+\subsection{Formulación mediante grafo dirigido capacitado}
+
+La configuración inicial principal de la red (correspondiente a la \textbf{Configuración 1} del simulador) se modela formalmente como un grafo dirigido y capacitado:
+\begin{equation}
+  G = (V, E), \qquad c : E \longrightarrow \{1, 2, \dots, 12\},
+\end{equation}
+donde:
+\begin{itemize}[leftmargin=1.5em, itemsep=0.25em]
+  \item $V$ es el conjunto finito de vértices, cada uno asociado a un centro logístico de la cadena de distribución, distinguiendo un vértice de origen $s \in V$ y un vértice de destino $t \in V$ con $s \neq t$.
+  \item $E \subseteq \{(u, v) \in V \times V : u \neq v\}$ es el conjunto de arcos dirigidos, donde cada arco $(u, v) \in E$ representa una ruta de transporte habilitada exclusivamente desde el centro $u$ hacia el centro $v$.
+  \item $c(u, v) \in \{1, 2, \dots, 12\}$ asigna a cada ruta $(u, v) \in E$ su capacidad máxima entera de envío expresada en \texttt{pq/h}.
+\end{itemize}
+
+\paragraph{Justificación de la nomenclatura de vértices.}
+En la red ilustrativa inicial del enunciado (Figura~1 del planteamiento), los nodos se rotulan mediante las letras $O, A, B, C, D, T$, empleando $T$ para el destino. Sin embargo, al analizar cortes mínimos en teoría de redes de flujo, el símbolo $T$ se utiliza de manera estándar para denotar el subconjunto de vértices de la partición $(S, T)$ que contiene al destino. Para evitar cualquier ambigüedad entre el vértice terminal y el conjunto $T$ del corte, en la red principal del estudio se adopta la convención clásica $s$ para el origen (\textit{source}) y $t$ para el destino (\textit{target}), denominando a los centros intermedios como $C_1, C_2, \dots, C_8$ (identificados en el código fuente y las tablas exportadas como \texttt{C1}--\texttt{C8}) \citep{clrs2022,kleinberg2006}.
+
+\subsection{Identificación explícita de vértices, rutas y capacidades}
+
+El conjunto de vértices de la red inicial queda definido por diez centros logísticos organizados en cinco niveles funcionales desde el despacho hasta la entrega final:
+\begin{equation}
+  V = \{s, C_1, C_2, C_3, C_4, C_5, C_6, C_7, C_8, t\}, \qquad |V| = 10.
+\end{equation}
+La Tabla~\ref{tab:p2-vertices-inicial} detalla el rol operativo y la función logística asignada a cada vértice de $V$.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Definición y significado logístico de los diez vértices de la red inicial ($V$).}
+  \label{tab:p2-vertices-inicial}
+  \small
+  \begin{tabular}{c l l l}
+    \toprule
+    Vértice & Identificador & Rol en la red & Significado logístico \\
+    \midrule
+    $s$   & \texttt{s}  & Origen     & Centro de despacho principal \\
+    $C_1$ & \texttt{C1} & Intermedio & Distribuidor Norte \\
+    $C_2$ & \texttt{C2} & Intermedio & Distribuidor Sur \\
+    $C_3$ & \texttt{C3} & Intermedio & Bodega Norte \\
+    $C_4$ & \texttt{C4} & Intermedio & Hub Intermedio \\
+    $C_5$ & \texttt{C5} & Intermedio & Bodega Sur \\
+    $C_6$ & \texttt{C6} & Intermedio & Terminal Norte \\
+    $C_7$ & \texttt{C7} & Intermedio & Terminal Central \\
+    $C_8$ & \texttt{C8} & Intermedio & Terminal Sur \\
+    $t$   & \texttt{t}  & Destino    & Centro de entrega final \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Por su parte, el conjunto de arcos $E$ está compuesto por diecisiete rutas dirigidas (\texttt{r1}--\texttt{r17}), todas activas en la configuración base:
+\begin{align*}
+  E = \{&(s,C_1), (s,C_2), (C_1,C_3), (C_1,C_4), (C_2,C_4), (C_2,C_5), (C_3,C_4), (C_3,C_6), (C_4,C_6), \\
+        &(C_4,C_7), (C_5,C_8), (C_7,C_5), (C_6,C_7), (C_7,C_8), (C_6,t), (C_7,t), (C_8,t)\}, \qquad |E| = 17.
+\end{align*}
+La Tabla~\ref{tab:p2-arcos-inicial} especifica cada ruta con su identificador en el simulador, su par ordenado $(u, v)$ y su capacidad máxima $c(u, v) \in [2, 11] \subset \{1, \dots, 12\}$.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Definición explícita de las diecisiete rutas dirigidas ($E$) y capacidades $c(u,v)$ de la red inicial.}
+  \label{tab:p2-arcos-inicial}
+  \small
+  \begin{tabular}{c l r l}
+    \toprule
+    ID & Arco $(u, v)$ & Capacidad $c(u,v)$ & Tramo operativo \\
+    \midrule
+    \texttt{r1}  & $(s, C_1)$   & 11\,\texttt{pq/h} & Centro de despacho $\to$ Distribuidor Norte \\
+    \texttt{r2}  & $(s, C_2)$   & 10\,\texttt{pq/h} & Centro de despacho $\to$ Distribuidor Sur \\
+    \texttt{r3}  & $(C_1, C_3)$ &  8\,\texttt{pq/h} & Distribuidor Norte $\to$ Bodega Norte \\
+    \texttt{r4}  & $(C_1, C_4)$ &  6\,\texttt{pq/h} & Distribuidor Norte $\to$ Hub Intermedio \\
+    \texttt{r5}  & $(C_2, C_4)$ &  7\,\texttt{pq/h} & Distribuidor Sur $\to$ Hub Intermedio \\
+    \texttt{r6}  & $(C_2, C_5)$ &  7\,\texttt{pq/h} & Distribuidor Sur $\to$ Bodega Sur \\
+    \texttt{r7}  & $(C_3, C_4)$ &  3\,\texttt{pq/h} & Bodega Norte $\to$ Hub Intermedio \\
+    \texttt{r8}  & $(C_3, C_6)$ &  5\,\texttt{pq/h} & Bodega Norte $\to$ Terminal Norte \\
+    \texttt{r9}  & $(C_4, C_6)$ &  3\,\texttt{pq/h} & Hub Intermedio $\to$ Terminal Norte \\
+    \texttt{r10} & $(C_4, C_7)$ &  4\,\texttt{pq/h} & Hub Intermedio $\to$ Terminal Central \\
+    \texttt{r11} & $(C_5, C_8)$ &  4\,\texttt{pq/h} & Bodega Sur $\to$ Terminal Sur \\
+    \texttt{r12} & $(C_7, C_5)$ &  4\,\texttt{pq/h} & Terminal Central $\to$ Bodega Sur \\
+    \texttt{r13} & $(C_6, C_7)$ &  2\,\texttt{pq/h} & Terminal Norte $\to$ Terminal Central \\
+    \texttt{r14} & $(C_7, C_8)$ &  3\,\texttt{pq/h} & Terminal Central $\to$ Terminal Sur \\
+    \texttt{r15} & $(C_6, t)$   &  9\,\texttt{pq/h} & Terminal Norte $\to$ Entrega final \\
+    \texttt{r16} & $(C_7, t)$   &  7\,\texttt{pq/h} & Terminal Central $\to$ Entrega final \\
+    \texttt{r17} & $(C_8, t)$   &  8\,\texttt{pq/h} & Terminal Sur $\to$ Entrega final \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Verificación de restricciones de la configuración inicial}
+
+La topología propuesta satisface todas las condiciones estructurales exigidas para la red inicial, las cuales también se comprueban en el código mediante \texttt{validarRedInicial}:
+\begin{enumerate}[leftmargin=1.6em, itemsep=0.25em]
+  \item \textbf{Tamaño de la red inicial:} se verifica $|V| = 10 \in [10, 12]$ y $|E| = 17 \in [15, 20]$. Como pide el enunciado, estos intervalos rigen sobre la configuración inicial; las modificaciones posteriores permiten desactivar rutas o agregar nuevas conexiones.
+  \item \textbf{Dominio de capacidades:} todas las rutas presentan capacidades enteras comprendidas entre $2$ y $11$\,\texttt{pq/h}, dentro del rango válido $\{1, 2, \dots, 12\}$.
+  \item \textbf{Ausencia de lazos y arcos repetidos:} no existe ningún arco de la forma $(u, u)$ ni pares ordenados duplicados en $E$.
+  \item \textbf{Ausencia de arcos recíprocos:} para todo $(u, v) \in E$ se cumple que $(v, u) \notin E$. En particular, la ruta de redistribución $\texttt{r12} = (C_7, C_5)$ no tiene arco inverso $(C_5, C_7)$ en la red original, lo que mantiene una correspondencia directa con el grafo residual y con el análisis de cortes. Tanto esta regla como el rango de capacidades se conservan ante cualquier edición del usuario.
+  \item \textbf{Ausencia de vértices aislados:} todo vértice $v \in V$ posee grado total $d(v) = d^-(v) + d^+(v) \ge 1$. Específicamente, $d^+(s)=2$, $d^-(t)=3$, y cada centro intermedio $C_1, \dots, C_8$ tiene al menos una ruta entrante y una saliente ($d(C_1)=3$, $d(C_2)=3$, $d(C_3)=3$, $d(C_4)=5$, $d(C_5)=3$, $d(C_6)=4$, $d(C_7)=5$, $d(C_8)=3$).
+  \item \textbf{Existencia de al menos dos caminos dirigidos distintos de $s$ a $t$:} la red ofrece múltiples rutas dirigidas entre $s$ y $t$; por ejemplo, los trayectos $P_1 = (s, C_1, C_3, C_6, t)$ y $P_2 = (s, C_2, C_5, C_8, t)$ son completamente disjuntos tanto en arcos como en centros intermedios, coexistiendo además con alternativas como $(s, C_1, C_4, C_7, t)$ y $(s, C_2, C_4, C_6, t)$.
+\end{enumerate}
+
+\subsection{Representación gráfica de la red inicial}
+
+La Figura~\ref{fig:p2-red-inicial} muestra el esquema del grafo dirigido $G = (V, E)$ con las diez estaciones y las diecisiete capacidades iniciales en \texttt{pq/h}. Allí se aprecia la ruta $(C_7, C_5)$, cuya orientación desde el bloque derecho hacia el central será clave al analizar el corte mínimo en la Sección~\ref{sec:resultados}.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+    >=Stealth,
+    origen/.style={circle, draw=blue!65!black, fill=blue!10, thick, minimum size=9mm, font=\small\bfseries},
+    destino/.style={circle, draw=green!55!black, fill=green!10, thick, minimum size=9mm, font=\small\bfseries},
+    centro/.style={circle, draw=gray!65!black, fill=gray!8, thick, minimum size=9mm, font=\small\bfseries},
+    arco/.style={->, thick, draw=black!75},
+    etiq/.style={fill=white, inner sep=1.5pt, rounded corners=1pt, font=\scriptsize\bfseries, text=black!85}
+  ]
+    % Posicionamiento en 5 columnas sin cruces de arcos
+    \node[origen]  (s)  at (0, 0)      {$s$};
+    \node[centro]  (C1) at (3.0, 2.1)  {$C_1$};
+    \node[centro]  (C2) at (3.0, -2.1) {$C_2$};
+    \node[centro]  (C3) at (6.4, 2.8)  {$C_3$};
+    \node[centro]  (C4) at (6.4, 0)    {$C_4$};
+    \node[centro]  (C5) at (6.4, -2.8) {$C_5$};
+    \node[centro]  (C6) at (10.0, 2.1) {$C_6$};
+    \node[centro]  (C7) at (10.0, 0)   {$C_7$};
+    \node[centro]  (C8) at (10.0, -2.1){$C_8$};
+    \node[destino] (t)  at (13.0, 0)   {$t$};
+
+    % Etiquetas auxiliares discretas para los extremos
+    \node[below=3pt of s, font=\scriptsize, text=blue!65!black] {Despacho};
+    \node[below=3pt of t, font=\scriptsize, text=green!55!black] {Entrega};
+
+    % Arcos con sus capacidades en pq/h
+    \draw[arco] (s)  -- node[etiq] {11} (C1);
+    \draw[arco] (s)  -- node[etiq] {10} (C2);
+
+    \draw[arco] (C1) -- node[etiq] {8}  (C3);
+    \draw[arco] (C1) -- node[etiq] {6}  (C4);
+    \draw[arco] (C2) -- node[etiq] {7}  (C4);
+    \draw[arco] (C2) -- node[etiq] {7}  (C5);
+
+    \draw[arco] (C3) -- node[etiq] {3}  (C4);
+    \draw[arco] (C3) -- node[etiq] {5}  (C6);
+    \draw[arco] (C4) -- node[etiq] {3}  (C6);
+    \draw[arco] (C4) -- node[etiq] {4}  (C7);
+    \draw[arco] (C5) -- node[etiq] {4}  (C8);
+    \draw[arco] (C7) -- node[etiq] {4}  (C5);
+
+    \draw[arco] (C6) -- node[etiq] {2}  (C7);
+    \draw[arco] (C7) -- node[etiq] {3}  (C8);
+
+    \draw[arco] (C6) -- node[etiq] {9}  (t);
+    \draw[arco] (C7) -- node[etiq] {7}  (t);
+    \draw[arco] (C8) -- node[etiq] {8}  (t);
+  \end{tikzpicture}
+  \caption{Topología inicial de la red de distribución $G=(V,E)$ con $|V|=10$ centros y $|E|=17$ rutas dirigidas. Las etiquetas sobre cada arco indican su capacidad máxima en \texttt{pq/h}.}
+  \label{fig:p2-red-inicial}
+\end{figure}

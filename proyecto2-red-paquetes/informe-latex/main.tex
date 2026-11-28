@@ -1,0 +1,79 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish, es-tabla]{babel}
+\usepackage{amsmath, amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, babel}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage[round]{natbib}
+\usepackage[
+  colorlinks=true,
+  linkcolor=blue!55!black,
+  citecolor=blue!55!black,
+  urlcolor=blue!55!black
+]{hyperref}
+
+\input{metadata}
+
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+\begin{titlepage}
+  \thispagestyle{empty}
+  \centering
+  \vspace*{0.6cm}
+
+  {\large\bfseries \NombreUniversidad \par}
+  \vspace{0.25cm}
+  {\normalsize \NombreCarrera \par}
+
+  \vspace{2.2cm}
+  \rule{\linewidth}{0.7pt}\\[0.6cm]
+  {\large\scshape INFO1158 --- Teoría de Grafos \par}
+  \vspace{0.35cm}
+  {\LARGE\bfseries Proyecto 2: Simulador de una Red de Distribución de Paquetes \par}
+  \vspace{0.35cm}
+  {\large Modelación mediante flujo máximo, corte mínimo y verificación matemática \par}
+  \vspace{0.25cm}
+  \rule{\linewidth}{0.7pt}
+
+  \vfill
+
+  \begin{flushleft}
+    \renewcommand{\arraystretch}{1.35}
+    \begin{tabular}{@{}l p{11.2cm}@{}}
+      \textbf{Estudiante:} & \NombreEstudiante \\
+      \textbf{Docente:} & \NombreDocente \\
+      \textbf{Repositorio:} & \EnlaceRepositorio \\
+      \textbf{Fecha de entrega:} & \FechaEntrega \\
+    \end{tabular}
+  \end{flushleft}
+
+  \vspace{1.2cm}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\input{secciones/01_modelacion}
+\input{secciones/02_algoritmos}
+\input{secciones/03_implementacion}
+\input{secciones/04_resultados}
+\input{secciones/05_verificacion}
+
+\clearpage
+\phantomsection
+\addcontentsline{toc}{section}{\refname}
+\bibliographystyle{apalike}
+\bibliography{referencias}
+
+\end{document}

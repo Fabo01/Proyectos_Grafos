@@ -1,0 +1,76 @@
+% Tablas de resultados exportadas desde el simulador.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Auditoría matemática global de los cinco escenarios predefinidos (verificación aprobada tanto en Edmonds-Karp BFS como en Ford-Fulkerson DFS).}
+  \label{tab:p2-verificacion-global}
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{l c c c c c c}
+    \toprule
+    Escenario & Capacidades & Conservación & Flujo neto ($s$ / $t$) & Partición $(S,T)$ & $|x| = c(S,T)$ & Global \\
+    \midrule
+    \parbox[t]{3.4cm}{\raggedright Ejemplo Figura 1} & Cumple & Cumple & 14 / 14 & Válida & 14 = 14 & Aprobado \\
+    \parbox[t]{3.4cm}{\raggedright Configuración 1: Red inicial} & Cumple & Cumple & 16 / 16 & Válida & 16 = 16 & Aprobado \\
+    \parbox[t]{3.4cm}{\raggedright Configuración 2: Disrupción} & Cumple & Cumple & 12 / 12 & Válida & 12 = 12 & Aprobado \\
+    \parbox[t]{3.4cm}{\raggedright Configuración 3: Expansión} & Cumple & Cumple & 21 / 21 & Válida & 21 = 21 & Aprobado \\
+    \parbox[t]{3.4cm}{\raggedright Configuración 4: Verificación manual} & Cumple & Cumple & 9 / 9 & Válida & 9 = 9 & Aprobado \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Comprobación de conservación de flujo ($\sum x_{\text{ent}} = \sum x_{\text{sal}}$) para los vértices intermedios C1--C8 en las tres configuraciones comparadas (en pq/h).}
+  \label{tab:p2-conservacion-config1}
+  \small
+  \begin{tabular}{c r r r r r r c}
+    \toprule
+    & \multicolumn{2}{c}{Config.\ 1 (Inicial)} & \multicolumn{2}{c}{Config.\ 2 (Disrupción)} & \multicolumn{2}{c}{Config.\ 3 (Expansión)} & \\
+    \cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7}
+    Vértice & $\sum x_{\text{ent}}$ & $\sum x_{\text{sal}}$ & $\sum x_{\text{ent}}$ & $\sum x_{\text{sal}}$ & $\sum x_{\text{ent}}$ & $\sum x_{\text{sal}}$ & Balance \\
+    \midrule
+    C1 & 11 & 11 & 8 & 8 & 11 & 11 & Cumple \\
+    C2 & 5 & 5 & 4 & 4 & 10 & 10 & Cumple \\
+    C3 & 5 & 5 & 5 & 5 & 8 & 8 & Cumple \\
+    C4 & 7 & 7 & 3 & 3 & 7 & 7 & Cumple \\
+    C5 & 4 & 4 & 4 & 4 & 6 & 6 & Cumple \\
+    C6 & 8 & 8 & 8 & 8 & 8 & 8 & Cumple \\
+    C7 & 4 & 4 & 0 & 0 & 7 & 7 & Cumple \\
+    C8 & 4 & 4 & 4 & 4 & 6 & 6 & Cumple \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Contraste del caso independiente de verificación manual (5 vértices y 7 rutas): secuencia de pasos aumentantes BFS, flujo final por ruta y corte mínimo.}
+  \label{tab:p2-contraste-manual}
+  \small
+  \begin{tabular}{c l r r}
+    \toprule
+    Iteración & Camino aumentante (BFS) & Cuello de botella & Flujo acumulado \\
+    \midrule
+    1 & s $\to$ B $\to$ t & 3 & 3 \\
+    2 & s $\to$ A $\to$ C $\to$ t & 3 & 6 \\
+    3 & s $\to$ B $\to$ C $\to$ t & 2 & 8 \\
+    4 & s $\to$ A $\to$ B $\to$ C $\to$ t & 1 & 9 \\
+    \bottomrule
+  \end{tabular}
+  \par\vspace{0.75em}
+  \begin{tabular}{l l r r r l}
+    \toprule
+    ID & Arco ($u \to v$) & Cap.\ $c$ & Flujo $x$ & Holgura ($c-x$) & Observación \\
+    \midrule
+    r1 & s $\to$ A & 7 & 4 & 3 & Con holgura \\
+    r2 & s $\to$ B & 5 & 5 & 0 & Saturada \\
+    r3 & A $\to$ B & 2 & 1 & 1 & Con holgura \\
+    r4 & A $\to$ C & 3 & 3 & 0 & Corte $S \to T$ (saturada) \\
+    r5 & B $\to$ C & 3 & 3 & 0 & Corte $S \to T$ (saturada) \\
+    r6 & B $\to$ t & 3 & 3 & 0 & Corte $S \to T$ (saturada) \\
+    r7 & C $\to$ t & 8 & 6 & 2 & Con holgura \\
+    \midrule
+    \multicolumn{6}{l}{\parbox[t]{12.2cm}{\raggedright\footnotesize \textbf{Resumen verificado (coincidencia 1:1 con cálculo manual):} $|x| = c(S,T) = 9$\,pq/h; $S = \{\text{s}, \text{A}, \text{B}\}$; $T = \{\text{C}, \text{t}\}$; arcos del corte $\{(\text{A},\text{C})[3], (\text{B},\text{C})[3], (\text{B},\text{t})[3]\}$.}} \\
+    \bottomrule
+  \end{tabular}
+\end{table}

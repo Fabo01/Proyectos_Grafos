@@ -1,0 +1,27 @@
+# Archivos internos de planificación, guías y enunciados
+.agents/
+docs/
+Proyecto 1 Laberintos y rutas alternativas.pdf
+Proyecto 2 Simulador de una red de distribución de paquetes.pdf
+
+# Dependencias y artefactos de compilación
+node_modules/
+dist/
+.vite/
+*.local
+
+# Archivos del sistema operativo
+.DS_Store
+Thumbs.db
+
+# Paquete de Overleaf y archivos auxiliares de compilación LaTeX
+**/informe-latex/paquete-overleaf/
+**/informe-latex/**/*.aux
+**/informe-latex/**/*.log
+**/informe-latex/**/*.out
+**/informe-latex/**/*.toc
+**/informe-latex/**/*.synctex.gz
+**/informe-latex/**/*.bbl
+**/informe-latex/**/*.blg
+**/informe-latex/**/*.fls
+**/informe-latex/**/*.fdb_latexmk

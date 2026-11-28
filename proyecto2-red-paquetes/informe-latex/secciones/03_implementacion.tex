@@ -1,0 +1,104 @@
+\section{Arquitectura e implementación propia}\label{sec:implementacion}
+
+\subsection{Organización en cuatro capas sin librerías externas de grafos}
+
+La aplicación se desarrolló en TypeScript con tipado estricto (\texttt{strict: true}, \texttt{noUnusedLocals: true} y \texttt{noUnusedParameters: true} en \texttt{tsconfig.json}), separando el código en cuatro capas con dependencias en un solo sentido. Toda la lógica de grafos y las comprobaciones matemáticas viven en la capa de dominio, sin depender de React, del DOM ni de librerías externas de grafos: únicamente se utilizan estructuras nativas del lenguaje (\texttt{Map}, \texttt{Set} y arreglos). Además, las funciones principales de \texttt{src/dominio/}, \texttt{src/aplicacion/} y \texttt{scripts/} están documentadas con comentarios JSDoc en español que explican su propósito, sus parámetros (\texttt{@param}) y su retorno (\texttt{@returns}).
+
+La Tabla~\ref{tab:p2-arquitectura} resume el rol y los archivos principales de cada capa.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Organización modular de cuatro capas en \texttt{proyecto2-red-paquetes/}.}
+  \label{tab:p2-arquitectura}
+  \small
+  \begin{tabular}{l l l}
+    \toprule
+    Capa & Directorio & Módulos principales y responsabilidad \\
+    \midrule
+    Dominio & \texttt{src/dominio/} &
+    \parbox[t]{8.8cm}{\raggedright Lógica pura de grafos: constantes (\texttt{constantes.ts}), tipos (\texttt{tipos.ts}), validadores (\texttt{validadores.ts}), grafo residual (\texttt{grafoResidual.ts}), interfaz (\texttt{interfazResolvedor.ts}), resolvedores (\texttt{edmondsKarp.ts}, \texttt{fordFulkersonDfs.ts}), corte mínimo (\texttt{corteMinimo.ts}), verificador (\texttt{verificador.ts}) y fachada (\texttt{simulador.ts}).} \\
+    \addlinespace[0.4em]
+    Datos & \texttt{src/datos/} &
+    \parbox[t]{8.8cm}{\raggedright Catálogo con los cinco escenarios predefinidos (\texttt{escenarios.ts}), protegido con \texttt{Object.freeze}. Solo importa tipos del dominio.} \\
+    \addlinespace[0.4em]
+    Aplicación & \texttt{src/aplicacion/} &
+    \parbox[t]{8.8cm}{\raggedright Reductor de estado con control de recálculo (\texttt{reductorRed.ts}), construcción de datos visuales para SVG (\texttt{modeloVistaRed.ts}), comparador de configuraciones (\texttt{comparadorEscenarios.ts}) y exportación SVG/PNG según el tema activo (\texttt{exportadorImagen.ts}).} \\
+    \addlinespace[0.4em]
+    Presentación & \texttt{src/presentacion/} &
+    \parbox[t]{8.8cm}{\raggedright Interfaz web en React, Tailwind CSS y SVG nativo con tema oscuro por defecto y cambio Claro/Oscuro (\texttt{tema.ts}, \texttt{App.tsx} y siete componentes en \texttt{componentes/}): barra superior, resumen de indicadores, lienzo SVG interactivo, panel inferior con pestañas, barra lateral con pestañas y ventana comparadora.} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Adicionalmente, la carpeta \texttt{scripts/} incluye dos guiones en Node (\texttt{exportarLatex.ts} y \texttt{empaquetarLatex.ts}) encargados de comprobar los cinco escenarios, exportar las tablas en formato \texttt{booktabs} a \texttt{informe-latex/generado/} y armar la carpeta y el archivo \texttt{.zip} listos para subir a Overleaf.
+
+En la parte visual, \texttt{src/presentacion/tema.ts} fija el tema oscuro como opción inicial e incluye un botón para alternar entre \textit{Claro} y \textit{Oscuro} en la barra superior. Para aprovechar bien el espacio sin apilar demasiadas tarjetas, la interfaz agrupa los bloques por pestañas: debajo de los indicadores principales y del lienzo SVG interactivo hay un panel inferior con tres pestañas (\textit{Resultados y Corte}, \textit{Pasos de Aumento} y \textit{Verificación Matemática}), junto a una barra lateral derecha organizada en otras tres pestañas (\textit{Configurar}, \textit{Rutas} y \textit{Agregar}). Por su parte, \texttt{exportadorImagen.ts} descarga la vista actual en \texttt{SVG} o \texttt{PNG} respetando el fondo del tema activo; para las figuras de este informe se activó el modo \textit{Claro} con fondo blanco.
+
+\subsection{Estructuras de datos del grafo residual}
+
+En \texttt{src/dominio/tipos.ts}, una red se representa mediante la interfaz \texttt{RedDistribucion}, que agrupa la lista de nodos (\texttt{NodoLogistico}), las rutas dirigidas (\texttt{RutaTransporte}, con su bandera booleana \texttt{activa} y marca opcional \texttt{agregadaPorUsuario}) y los identificadores \texttt{origenId} y \texttt{destinoId}.
+
+Para ejecutar las búsquedas de caminos aumentantes y la actualización de flujo en tiempo $O(1)$ amortizado por consulta de arco, la red residual se modela mediante la estructura \texttt{GrafoResidual}:
+\begin{itemize}[leftmargin=1.5em, itemsep=0.2em]
+  \item \texttt{nodos: readonly string[]}, con la lista ordenada de los vértices de la red.
+  \item \texttt{adyacencia: Map<string, Map<string, number>{}>}, un mapa anidado que asocia cada vértice $u$ con un mapa de vecinos $v$ y su capacidad residual entera $c_x(u, v) \ge 0$.
+\end{itemize}
+Mantener \texttt{RedDistribucion} separada de \texttt{GrafoResidual} permite conservar las rutas desactivadas en el dibujo sin incorporarlas al grafo residual de cálculo, además de distinguir sin ambigüedad entre arcos directos y arcos inversos de cancelación.
+
+\subsection{Descripción de las funciones principales}
+
+\begin{itemize}[leftmargin=1.5em, itemsep=0.35em]
+  \item \textbf{\texttt{construirGrafoResidual(red)}} (\texttt{src/dominio/grafoResidual.ts}): recorre \texttt{red.nodos} y filtra únicamente las rutas con \texttt{activa === true} (descartando cualquier lazo). Para cada ruta activa $(u, v)$ registra la capacidad nominal en la entrada directa $u \to v$ e inicializa el arco inverso $v \to u$ con capacidad residual \texttt{0}. Se complementa con \texttt{obtenerCapacidadResidual}, \texttt{aplicarAumentoEnResidual} (que resta el cuello de botella $\Delta$ en cada arco $(u, v)$ del camino y lo suma en $(v, u)$) y \texttt{extraerAristasResidualesActivas} (que lista las aristas con capacidad residual positiva marcando \texttt{esInversa: true} cuando corresponden a retornos).
+
+  \item \textbf{\texttt{resolverEdmondsKarp(red)}} (\texttt{src/dominio/edmondsKarp.ts}): implementa la interfaz \texttt{ResolvedorFlujoMaximo} mediante la instancia \texttt{resolvedorEdmondsKarp}. En cada iteración ejecuta \texttt{buscarCaminoAumentanteBfs} con una cola FIFO sobre \texttt{adyacencia} recorriendo solo aristas con capacidad residual positiva. Cuando halla un camino hasta \texttt{destinoId}, obtiene el cuello de botella, actualiza el grafo residual y registra el paso en \texttt{pasosAumento}. Al agotar los caminos aumentantes, calcula el flujo neto de cada ruta activa como $c(u, v) - c_x(u, v)$, evalúa \texttt{valorFlujoMaximo} mediante la fórmula neta en \texttt{origenId}, invoca \texttt{calcularCorteMinimo} y devuelve un objeto \texttt{ResultadoFlujoMaximo}.
+
+  \item \textbf{\texttt{resolverFordFulkersonDfs(red)}} (\texttt{src/dominio/fordFulkersonDfs.ts}): expone \texttt{resolvedorFordFulkersonDfs} bajo el mismo contrato \texttt{ResolvedorFlujoMaximo}. Sustituye exclusivamente el buscador BFS por \texttt{buscarCaminoAumentanteDfs}, una búsqueda en profundidad iterativa basada en pila LIFO. La función \texttt{ejecutarSimulacionFlujo(red, estrategia)} en \texttt{src/dominio/simulador.ts} selecciona uno u otro resolvedor y ejecuta enseguida la verificación matemática.
+
+  \item \textbf{\texttt{calcularCorteMinimo(red, residualFinal)}} (\texttt{src/dominio/corteMinimo.ts}): ejecuta una búsqueda BFS desde \texttt{red.origenId} sobre \texttt{residualFinal} siguiendo únicamente aristas con capacidad residual estrictamente positiva para construir \texttt{conjuntoS}; asigna los vértices restantes a \texttt{conjuntoT}. Luego inspecciona las rutas activas de \texttt{red.rutas}: aquellas con origen en $S$ y destino en $T$ conforman \texttt{rutasCorte} y suman sus capacidades en \texttt{capacidadCorte}, mientras que las rutas activas con origen en $T$ y destino en $S$ se registran aparte en \texttt{rutasInversasTS}.
+
+  \item \textbf{\texttt{verificarResultadoFlujo(red, resultado)}} (\texttt{src/dominio/verificador.ts}): comprueba de forma independiente cinco condiciones matemáticas sobre el resultado obtenido: (1) cumplimiento de cotas $0 \le x(u,v) \le c(u,v)$ en rutas activas y $x=0$ en inactivas (\texttt{cumpleCapacidades}); (2) conservación de flujo en cada vértice $v \in V \setminus \{s, t\}$ (\texttt{cumpleConservacion} y arreglo \texttt{detalleConservacion}); (3) coincidencia de \texttt{valorFlujoMaximo} tanto con \texttt{flujoNetoOrigen} como con \texttt{flujoNetoDestino} (\texttt{coincideValorOrigen}); (4) validez de la partición $(S, T)$ (\texttt{particionValida}); y (5) igualdad entre la suma directa de capacidades de $S \to T$, \texttt{capacidadCorte} y \texttt{valorFlujoMaximo} (\texttt{coincideFlujoYCorte}). Si todas pasan, marca \texttt{todoValido: true}.
+
+  \item \textbf{\texttt{validarNuevaRuta(red, origen, destino, capacidad)}} (\texttt{src/dominio/validadores.ts}): valida la incorporación de nuevas conexiones rechazando nodos inexistentes, lazos ($u = v$), capacidades no enteras o fuera de $[\texttt{CAPACIDAD\_MINIMA}, \texttt{CAPACIDAD\_MAXIMA}] = [1, 12]$, arcos duplicados $(u, v)$ y arcos recíprocos $(v, u)$. El mismo módulo incluye \texttt{validarSeleccionExtremos}, \texttt{validarCapacidadRuta}, \texttt{validarInvariantesEstructura} y \texttt{validarRedInicial}.
+\end{itemize}
+
+\subsection{Casos borde contemplados}
+
+Tanto la capa de dominio como el reductor de estado consideran cinco casos borde clave, todos cubiertos con pruebas unitarias en \texttt{tests/dominio/}:
+\begin{enumerate}[leftmargin=1.6em, itemsep=0.25em]
+  \item \textbf{Reciprocidad y duplicación oculta contra rutas desactivadas:} \texttt{validarNuevaRuta} y \texttt{validarInvariantesEstructura} inspeccionan tanto rutas activas como desactivadas, impidiendo agregar $(v, u)$ si $(u, v)$ se encuentra temporalmente inactiva (evitando conflictos si se reactiva después).
+  \item \textbf{Selección de un origen con arcos entrantes:} al permitir elegir cualquier nodo distinto como origen en la interfaz, \texttt{resolverEdmondsKarp}, \texttt{resolverFordFulkersonDfs} y \texttt{verificarResultadoFlujo} calculan el valor del flujo mediante la expresión neta saliente menos entrante en $s$.
+  \item \textbf{Desconexión total entre origen y destino:} cuando no existe ningún camino dirigido activo entre $s$ y $t$, el bucle de aumentos termina en cero iteraciones devolviendo $|x| = 0$, $c(S, T) = 0$ y una partición válida que separa la componente alcanzable $S$ del resto de la red $T$.
+  \item \textbf{Cancelación de flujo por arcos inversos residuales:} en lugar de acumular flujo manualmente a lo largo de los caminos aumentantes, el flujo asignado a cada ruta activa se deduce directamente del grafo residual final ($c - c_x$), reflejando con exactitud cualquier flujo cancelado al atravesar arcos residuales de retorno.
+  \item \textbf{Arcos activos orientados de $T$ hacia $S$:} las rutas activas cuyo sentido va de $T$ a $S$ (como \texttt{C7 $\to$ C5} en la Configuración~1) se separan en \texttt{rutasInversasTS} para no sumarlas erróneamente a $c(S, T)$ y se explican en la interfaz de resultados.
+\end{enumerate}
+
+\subsection{Repositorio, dependencias e instrucciones de ejecución}
+
+El código fuente completo, las pruebas y los guiones de exportación se encuentran disponibles en el repositorio del proyecto:
+\begin{quote}
+  \EnlaceRepositorio
+\end{quote}
+
+\paragraph{Dependencias del proyecto (\texttt{package.json}).}
+\begin{itemize}[leftmargin=1.5em, itemsep=0.2em]
+  \item \textbf{Dependencias de ejecución (\texttt{dependencies}):} \texttt{react} (\texttt{\textasciicircum{}19.3.1}) y \texttt{react-dom} (\texttt{\textasciicircum{}19.3.1}).
+  \item \textbf{Dependencias de desarrollo (\texttt{devDependencies}):} \texttt{typescript} (\texttt{\textasciicircum{}7.0.2}), \texttt{vite} (\texttt{\textasciicircum{}8.3.8}), \texttt{@vitejs/plugin-react} (\texttt{\textasciicircum{}6.3.0}), \texttt{tailwindcss} (\texttt{\textasciicircum{}4.3.5}), \texttt{@tailwindcss/vite} (\texttt{\textasciicircum{}4.3.5}), \texttt{vitest} (\texttt{\textasciicircum{}5.1.1}), \texttt{tsx} (\texttt{\textasciicircum{}4.23.15}), \texttt{@types/node} (\texttt{\textasciicircum{}24.19.2}), \texttt{@types/react} (\texttt{\textasciicircum{}19.3.0}) y \texttt{@types/react-dom} (\texttt{\textasciicircum{}19.3.0}).
+\end{itemize}
+
+\paragraph{Instrucciones de ejecución en Windows (\texttt{cmd.exe} + \texttt{npm}).}
+Desde la consola \texttt{cmd.exe}, los siguientes comandos permiten clonar el repositorio, entrar al directorio del proyecto, instalar las dependencias, iniciar el simulador, revisar tipos y pruebas, compilar y regenerar el paquete \LaTeX{}:
+\begin{quote}
+\small
+\begin{verbatim}
+git clone https://github.com/Fabo01/Proyectos_Grafos.git
+cd Proyectos_Grafos\proyecto2-red-paquetes
+npm install
+npm run dev
+npx tsc --noEmit
+npx vitest run
+npm run build
+npm run export:latex
+npm run package:latex
+\end{verbatim}
+\end{quote}
+En este flujo, \texttt{npm run dev} inicia el servidor local de Vite para abrir la aplicación web; \texttt{npx tsc --noEmit} revisa el tipado estricto en \texttt{src/}, \texttt{scripts/} y \texttt{tests/}; \texttt{npx vitest run} corre las pruebas unitarias y de casos borde; \texttt{npm run build} genera la compilación de producción; \texttt{npm run export:latex} valida matemáticamente los cinco escenarios y actualiza las tablas en \texttt{informe-latex/generado/}; y \texttt{npm run package:latex} genera la carpeta y el archivo \texttt{.zip} listos para subir a Overleaf.

@@ -1,0 +1,102 @@
+\section{Resultados y análisis de configuraciones}
+\label{sec:resultados}
+
+En esta sección se presentan y comparan los resultados obtenidos al ejecutar el simulador sobre las tres configuraciones de estudio de la red logística, manteniendo fijos el origen $s$ y el destino $t$. En la aplicación web ---que inicia en tema oscuro desde \texttt{src/presentacion/tema.ts}, con un botón para cambiar entre \textit{Claro} y \textit{Oscuro} y exportar el diagrama en \texttt{SVG} o \texttt{PNG}---, los cambios de rutas o capacidades se realizan desde las tres pestañas de la barra lateral (\textit{Configurar}, \textit{Rutas} y \textit{Agregar}). Cada edición deja pendiente el recálculo hasta presionar \textit{Recalcular} (o activar la opción \textit{Auto}), momento en que se actualizan en conjunto los indicadores superiores, el lienzo SVG y las tres pestañas del panel inferior (\textit{Resultados y Corte}, \textit{Pasos de Aumento} y \textit{Verificación Matemática}).
+
+Las tablas exportadas directamente desde la capa de dominio mediante \texttt{scripts/exportarLatex.ts} resumen la comparación entre configuraciones (Tabla~\ref{tab:p2-comparacion-configuraciones}), el desglose completo de flujos en la red base (Tabla~\ref{tab:p2-flujos-config1}) y la comparación empírica entre Edmonds-Karp (BFS) y Ford-Fulkerson (DFS) sobre los cinco escenarios predefinidos del proyecto (Tabla~\ref{tab:p2-comparacion-bfs-dfs}).
+
+\input{generado/tablas_presets.tex}
+
+\subsection{Configuración 1: Red inicial y cuello de botella intermedio}
+\label{subsec:config1}
+
+La red inicial (\texttt{preset1-inicial}) cuenta con $|V| = 10$ vértices y $|E| = 17$ rutas dirigidas activas. Al aplicar el algoritmo de Edmonds-Karp, se completan $5$ iteraciones de búsqueda en anchura hasta saturar la red:
+\begin{enumerate}
+  \item $s \to C_1 \to C_3 \to C_6 \to t$ con cuello de botella $\Delta = 5$ (flujo acumulado: $5\text{ pq/h}$).
+  \item $s \to C_1 \to C_4 \to C_6 \to t$ con $\Delta = 3$ (acumulado: $8\text{ pq/h}$).
+  \item $s \to C_1 \to C_4 \to C_7 \to t$ con $\Delta = 3$ (acumulado: $11\text{ pq/h}$).
+  \item $s \to C_2 \to C_4 \to C_7 \to t$ con $\Delta = 1$ (acumulado: $12\text{ pq/h}$).
+  \item $s \to C_2 \to C_5 \to C_8 \to t$ con $\Delta = 4$ (acumulado: $16\text{ pq/h}$).
+\end{enumerate}
+
+El flujo máximo alcanzado es $|x| = 16\text{ pq/h}$, valor que coincide exactamente con la capacidad del corte mínimo obtenido al explorar el grafo residual final desde el origen:
+\[
+  S = \{s, C_1, C_2, C_3, C_4, C_5\}, \qquad T = \{C_6, C_7, C_8, t\}.
+\]
+Los arcos dirigidos que cruzan de $S$ hacia $T$ corresponden a las cuatro rutas saturadas $r_8\,(C_3 \to C_6)$ de capacidad $5$, $r_9\,(C_4 \to C_6)$ de capacidad $3$, $r_{10}\,(C_4 \to C_7)$ de capacidad $4$ y $r_{11}\,(C_5 \to C_8)$ de capacidad $4$, cuya suma entrega:
+\[
+  c(S, T) = 5 + 3 + 4 + 4 = 16\text{ pq/h} = |x|.
+\]
+
+Desde una perspectiva logística, este resultado revela un \textbf{cuello de botella intermedio} situado en la transición entre los centros de consolidación $\{C_3, C_4, C_5\}$ y los terminales de distribución $\{C_6, C_7, C_8\}$. Como se detalla en la Tabla~\ref{tab:p2-flujos-config1}, únicamente $6$ de las $17$ rutas quedan saturadas ($r_1$, $r_4$ y los $4$ arcos del corte $r_8, r_9, r_{10}, r_{11}$), mientras que las restantes \textbf{11 rutas operan con holgura}. En particular, la capacidad total de despacho directo desde $s$ asciende a $11 + 10 = 21\text{ pq/h}$, pero el enlace $r_2\,(s \to C_2)$ solo transporta $5$ de sus $10\text{ pq/h}$ disponibles (holgura de $5\text{ pq/h}$). De forma análoga, los enlaces terminales hacia $t$ ($r_{15}, r_{16}, r_{17}$) disponen de $9 + 7 + 8 = 24\text{ pq/h}$ de capacidad agregada, pero reciben $8 + 4 + 4 = 16\text{ pq/h}$, conservando holguras de $1$, $3$ y $4\text{ pq/h}$ respectivamente. Asimismo, las rutas transversales $r_7\,(C_3 \to C_4)$, $r_{13}\,(C_6 \to C_7)$ y $r_{14}\,(C_7 \to C_8)$ permanecen con flujo nulo debido a que la limitación se produce antes o después de sus nodos extremos.
+
+Un aspecto crítico para la correcta interpretación del corte mínimo es el rol de la ruta activa $r_{12}: C_7 \to C_5$ de capacidad $4\text{ pq/h}$. Al pertenecer $C_7 \in T$ y $C_5 \in S$, este arco está orientado en sentido inverso $T \to S$. Conforme a la definición formal del teorema flujo máximo--corte mínimo~\citep{ford1956, clrs2022}, la capacidad del corte $c(S,T)$ contabiliza exclusivamente los arcos orientados de $S$ hacia $T$. Además, en cualquier par de flujo máximo y corte mínimo, todo arco dirigido de $T$ hacia $S$ debe transportar flujo nulo ($x(C_7, C_5) = 0$), pues si llevara flujo positivo hacia $S$ existiría un arco residual inverso $C_5 \to C_7$ con capacidad positiva que incorporaría a $C_7$ dentro de $S$, o bien reduciría el flujo neto que cruza la frontera $(S,T)$. En el simulador, este arco se destaca en color violeta para evidenciar que su capacidad de $4\text{ pq/h}$ no aporta al límite del corte ni permite sortear la restricción de los arcos saturados hacia $T$. La Figura~\ref{fig:p2-config1} muestra la representación gráfica de esta configuración base.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\linewidth]{figuras/p2_config1.png}
+  \caption{Configuración 1 en el simulador: flujo máximo $|x| = c(S,T) = 16$\,pq/h, corte mínimo en rojo y arco $C_7 \to C_5$ de $T$ hacia $S$ con flujo nulo.}
+  \label{fig:p2-config1}
+\end{figure}
+
+\subsection{Configuración 2: Disrupción por desactivación de la ruta crítica \texorpdfstring{$r_{10}$}{r10}}
+\label{subsec:config2}
+
+Como primera modificación se modela una contingencia operativa mediante la desactivación de la ruta $r_{10}\,(C_4 \to C_7)$, de capacidad $4\text{ pq/h}$, manteniendo intactos los $10$ vértices y las $16$ rutas activas restantes (\texttt{preset2-disrupcion}). Al ejecutar el recálculo con Edmonds-Karp, el algoritmo converge en solo $3$ iteraciones BFS:
+\begin{enumerate}
+  \item $s \to C_1 \to C_3 \to C_6 \to t$ ($\Delta = 5$, acumulado: $5\text{ pq/h}$).
+  \item $s \to C_1 \to C_4 \to C_6 \to t$ ($\Delta = 3$, acumulado: $8\text{ pq/h}$).
+  \item $s \to C_2 \to C_5 \to C_8 \to t$ ($\Delta = 4$, acumulado: $12\text{ pq/h}$).
+\end{enumerate}
+
+Según se observa en la Tabla~\ref{tab:p2-comparacion-configuraciones}, el flujo máximo desciende de $16$ a $|x| = 12\text{ pq/h}$, lo que representa una pérdida exacta de $4\text{ pq/h}$ ($-25\,\%$ respecto a la red inicial). La partición del corte mínimo permanece inalterada, con $S = \{s, C_1, C_2, C_3, C_4, C_5\}$ y $T = \{C_6, C_7, C_8, t\}$, pero el conjunto de arcos del corte queda conformado únicamente por las tres rutas activas $r_8\,(C_3 \to C_6)[5]$, $r_9\,(C_4 \to C_6)[3]$ y $r_{11}\,(C_5 \to C_8)[4]$, sumando $c(S,T) = 12\text{ pq/h}$.
+
+La explicación logística de esta caída directa es clara: la ruta desactivada $r_{10}$ formaba parte del corte mínimo original y operaba saturada al $100\,\%$, al igual que los otros tres enlaces entre $S$ y $T$, por lo que no quedaba margen para absorber paquetes desviados. Aunque $C_1 \to C_3$ conserva holgura, el enlace $r_9\,(C_4 \to C_6)$ ya está saturado y no existen rutas alternativas desde $S$ hacia $C_7$; esto deja al terminal central $C_7$ sin tráfico ($0\text{ pq/h}$ entrantes y salientes) y reduce el uso del origen $s$ a $12$ de $21\text{ pq/h}$ ($42{,}86\,\%$ de capacidad ociosa en el despacho). Asimismo, $r_{12}\,(C_7 \to C_5)$ mantiene flujo cero y sigue orientada de $T$ hacia $S$. La Figura~\ref{fig:p2-config2} muestra el efecto de esta disrupción en el simulador.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\linewidth]{figuras/p2_config2.png}
+  \caption{Configuración 2 en el simulador: desactivación de $r_{10}\,(C_4 \to C_7)$, reducción de $|x|$ a $12$\,pq/h ($-25\,\%$) y conservación de la partición $(S,T)$.}
+  \label{fig:p2-config2}
+\end{figure}
+
+\subsection{Configuración 3: Expansión de enlaces y desplazamiento del cuello de botella}
+\label{subsec:config3}
+
+La segunda modificación evalúa un plan de refuerzo orientado a superar el cuello de botella intermedio de la red inicial (\texttt{preset3-expansion}). Sin alterar el conjunto de $10$ nodos ni los extremos $s$ y $t$, se aplican tres cambios desde la interfaz del simulador:
+\begin{itemize}
+  \item Ampliación de la capacidad de $r_{10}\,(C_4 \to C_7)$ de $4$ a $9\text{ pq/h}$.
+  \item Ampliación de la capacidad de $r_{11}\,(C_5 \to C_8)$ de $4$ a $8\text{ pq/h}$.
+  \item Incorporación de la nueva ruta dirigida $r_{18}: C_3 \to C_7$ con capacidad de $4\text{ pq/h}$, elevando la red a $18$ arcos activos.
+\end{itemize}
+
+Tras recalcular con Edmonds-Karp, se requieren nuevamente $5$ iteraciones BFS:
+\begin{enumerate}
+  \item $s \to C_1 \to C_3 \to C_6 \to t$ ($\Delta = 5$, acumulado: $5\text{ pq/h}$).
+  \item $s \to C_1 \to C_3 \to C_7 \to t$ ($\Delta = 3$, acumulado: $8\text{ pq/h}$, utilizando la nueva ruta $r_{18}$).
+  \item $s \to C_1 \to C_4 \to C_6 \to t$ ($\Delta = 3$, acumulado: $11\text{ pq/h}$).
+  \item $s \to C_2 \to C_4 \to C_7 \to t$ ($\Delta = 4$, acumulado: $15\text{ pq/h}$).
+  \item $s \to C_2 \to C_5 \to C_8 \to t$ ($\Delta = 6$, acumulado: $21\text{ pq/h}$).
+\end{enumerate}
+
+El flujo máximo aumenta hasta $|x| = 21\text{ pq/h}$, lo que significa un incremento de $+5\text{ pq/h}$ ($+31{,}25\,\%$) respecto a la Configuración 1 (y de $+9\text{ pq/h}$ respecto a la Configuración 2). Más importante aún que el aumento numérico es el cambio en la ubicación del cuello de botella: \textbf{la restricción se desplaza por completo hacia el centro de origen}. La nueva partición mínima pasa a ser:
+\[
+  S = \{s\}, \qquad T = \{C_1, C_2, C_3, C_4, C_5, C_6, C_7, C_8, t\},
+\]
+cuyo corte queda determinado exclusivamente por las dos salidas de $s$: $r_1\,(s \to C_1)[11]$ y $r_2\,(s \to C_2)[10]$, con $c(S,T) = 11 + 10 = 21\text{ pq/h}$.
+
+Logísticamente, este desplazamiento indica que las rutas internas ampliadas ya no restringen el sistema: $r_{10}$ transporta $4$ de sus $9\text{ pq/h}$ posibles, $r_{11}$ transporta $6$ de $8\text{ pq/h}$ y $r_{18}$ transporta $3$ de $4\text{ pq/h}$, conservando holgura en todo el corredor central y absorbiendo íntegramente los $21\text{ pq/h}$ que salen de $s$ hasta entregar $8 + 7 + 6 = 21\text{ pq/h}$ en $t$ (saturando adicionalmente $r_3$, $r_8$, $r_9$ y $r_{16}$). Asimismo, como $C_5$ y $C_7$ pertenecen ahora ambos a $T$, no existen arcos en sentido $T \to S$ respecto a este corte mínimo. Por lo tanto, cualquier ampliación futura en tramos intermedios o finales no aumentará el flujo total mientras no se amplíen las salidas directas del centro origen $s$. La Figura~\ref{fig:p2-config3} muestra esta configuración expandida.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\linewidth]{figuras/p2_config3.png}
+  \caption{Configuración 3 en el simulador: ampliación de $r_{10}$ y $r_{11}$ junto con la nueva ruta $r_{18}\,(C_3 \to C_7)$, alcanzando $|x|=21$\,pq/h con corte mínimo desplazado a $S=\{s\}$.}
+  \label{fig:p2-config3}
+\end{figure}
+
+\subsection{Comparación empírica entre Edmonds-Karp (BFS) y Ford-Fulkerson (DFS)}
+\label{subsec:comparacion-bfs-dfs}
+
+La Tabla~\ref{tab:p2-comparacion-bfs-dfs} muestra que tanto Edmonds-Karp (BFS) como Ford-Fulkerson con búsqueda en profundidad (DFS) obtienen exactamente el mismo valor de flujo máximo en los cinco escenarios evaluados ($14$, $16$, $12$, $21$ y $9\text{ pq/h}$), tal como garantiza el teorema flujo máximo--corte mínimo~\citep{edmonds1972, kleinberg2006, ahuja1993}.
+
+No obstante, la Configuración 3 pone en evidencia una diferencia práctica en el número de iteraciones: mientras Edmonds-Karp converge en $5$ aumentos mediante caminos de longitud mínima ($4$ arcos por camino), Ford-Fulkerson (DFS) necesita $6$ iteraciones. Al revisar la traza del simulador sobre este escenario, DFS elige en su cuarta iteración el camino más largo de $5$ arcos $s \to C_1 \to C_4 \to C_7 \to C_8 \to t$ con un aporte marginal de apenas $\Delta = 1\text{ pq/h}$, lo que obliga a realizar una iteración adicional posterior. Este resultado respalda la elección de Edmonds-Karp como estrategia principal del simulador, al evitar rutas innecesariamente largas y garantizar cota polinomial $O(|V| \cdot |E|^2)$ independiente de la magnitud de las capacidades~\citep{edmonds1972, clrs2022}.
